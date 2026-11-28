@@ -67,10 +67,13 @@ def circuit():
         for p in (pts[0],pts[-1]): o.append(f'<circle cx="{p[0]}" cy="{p[1]}" r="6" fill="#08110f" stroke="{c}" stroke-width="2.6"/>')
     return o
 def waves():
-    o=[]; n=max(13,int((H-110)/88)+1)
+    o=[]; n=max(13,int((H-110)/88)+1); zig,amp,freq,shift,phase=34,60,.16,.5,0
+    if SEED is not None: # no randomness by default, so vary the ridges only when a seed is given
+        seed(0); zig,amp,freq=random.uniform(18,52),random.uniform(25,95),random.uniform(.07,.28)
+        shift,phase=random.choice([-1,1])*random.uniform(.2,.9),random.uniform(0,2*math.pi)
     for k in range(n):
         b=110+k*88; pts=[(-10,H+10)]; step=66
-        for i in range(0,int(W//step)+3): pts.append((i*step, b+(34 if i%2 else -34)+60*math.sin(i*.16+k*.5)))
+        for i in range(0,int(W//step)+3): pts.append((i*step, b+(zig if i%2 else -zig)+amp*math.sin(i*freq+k*shift+phase)))
         pts.append((W+80,H+10)); o.append(poly(pts,ramp(COLORS,k/(n-1)) if COLORS else mix(mix('#2e3440','#5e81ac',.1+k*13/n*.05),'#88c0d0',k*13/n*.012)))
     return o
 def truchet():
@@ -152,7 +155,9 @@ def main():
     a=argparse.ArgumentParser(description='Procedurally generate geometric wallpapers.',epilog='With no options, redraws the standard set and contact sheet next to this script.',allow_abbrev=False)
     a.add_argument('-p','--pattern',action='append',metavar='NAME',help='pattern to draw; repeat or comma-separate for several (default: all)')
     a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='image size (default: 2508x1174)')
-    a.add_argument('--seed',type=int,help='random seed, for a new variation (no effect on nord-peaks)')
+    g=a.add_mutually_exclusive_group()
+    g.add_argument('--seed',type=int,help='draw variation number SEED; the same seed and options repeat the same image')
+    g.add_argument('-r','--random',action='store_true',help='pick a new random seed each run; it is printed and put in the filename')
     a.add_argument('--scale',type=scale_arg,metavar='N',help='shape size multiplier (default: 1)')
     a.add_argument('--colors',type=colors_arg,metavar='LIST',help="one or more hex colors, such as '#0f2027,#2c5364,#39ff88'; the dark background usually stays")
     a.add_argument('-o','--out',metavar='DIR',help='output folder (default: ./generated when any option is used)')
@@ -165,7 +170,9 @@ def main():
         if n not in NAMES: a.error(f'unknown pattern "{n}" (choose from: {", ".join(NAMES)})')
     stock=len(sys.argv)==1
     out=os.path.dirname(os.path.abspath(__file__)) if stock else os.path.expanduser(v.out or 'generated')
-    w,h=v.size or (2508,1174); scale=v.scale or 1; SEED,COLORS=v.seed,v.colors
+    w,h=v.size or (2508,1174); scale=v.scale or 1
+    if v.random: v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
+    SEED,COLORS=v.seed,v.colors
     if scale!=1: W,H=w/scale,h/scale
     else: W,H=w,h
     if W*H>16384*8192: a.error('that is too many shapes to draw; use a smaller --size or a larger --scale')
