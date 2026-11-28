@@ -1,82 +1,12 @@
-# XFCE and Linux guide
-
-Every Linux command for this project: installing the wallpapers, generating new ones, and running the **animated ASCII wallpaper**.
-
-## Get the files
-
-```sh
-git clone https://github.com/otisranson/geometric-wallpapers.git
-cd geometric-wallpapers
-```
-
-The commands below are run from that folder.
-
-## Set a still wallpaper
-
-Copy the wallpapers somewhere permanent:
-
-```sh
-mkdir -p ~/.local/share/backgrounds/geometric
-cp backgrounds/0*.png ~/.local/share/backgrounds/geometric/
-```
-
-Choose one in **Settings > Desktop**, or from a terminal:
-
-```sh
-# list your monitor/workspace properties
-xfconf-query -c xfce4-desktop -l | grep last-image
-
-# set the wallpaper, using a property from that list
-xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geometric/07-ubuntu-triangles.png
-```
-
-## Generate your own
-
-```sh
-# something new every time
-python3 backgrounds/generate.py --random
-
-# a properly different layout, not just a reshuffle
-python3 backgrounds/generate.py -p ubuntu-triangles --wild
-
-# plum code rain
-python3 backgrounds/generate.py -p digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
-
-# a new 4K hex grid with bigger shapes
-python3 backgrounds/generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
-```
-
-| Option | What it does |
-|---|---|
-| `-p`, `--pattern NAME` | Pattern to draw. Repeat or comma-separate for several (default: all) |
-| `-s`, `--size WxH` | Image size, 64 to 16384 per side (default: 2508x1174) |
-| `-r`, `--random` | A different variation every run. The seed it picks is printed and put in the filename |
-| `-w`, `--wild` | Also randomizes shape size, layout and color direction, for every pattern. Picks a random seed unless you give `--seed` |
-| `--seed N` | A specific variation. The same seed and options draw the same image again |
-| `--scale N` | Shape size multiplier, 0.25 to 20 |
-| `--colors LIST` | One or more hex colors, comma-separated. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
-| `-o`, `--out DIR` | Output folder (default: `./generated`) |
-| `-f`, `--force` | Overwrite existing files |
-| `-l`, `--list` | List the patterns |
-| `-h`, `--help` | Show help |
-
-**With no options**, it redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
-
-It needs Python 3 and PyGObject with GdkPixbuf and its SVG loader. The contact sheet also needs Pillow and the DejaVu Sans Mono font. Very large images with a small `--scale` can be slow.
-
-To recreate one of the published images, use its seed from the [main README](../README.md#seeds-for-these-wallpapers):
-
-```sh
-python3 backgrounds/generate.py -p ubuntu-triangles --seed 7
-```
-
-## Animated ASCII wallpaper
+# Animated ASCII wallpaper
 
 ![Screen recording of the animated ASCII ubuntu-triangles wallpaper on an XFCE desktop](animation.gif)
 
+Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
+
 `xfce/animate.py` draws any of the nine patterns as moving ASCII characters, live behind your windows.
 
-### What you need
+## What you need
 
 - XFCE on **X11** with a 24-bit display, running locally. It was developed and tested on Xfce 4.20 in a VirtualBox VM; other desktops and Wayland are untested
 - Python 3, Pillow, PyGObject with GdkPixbuf and its SVG loader, and the DejaVu Sans Mono font
@@ -88,7 +18,7 @@ On Ubuntu or Debian:
 sudo apt install python3-pil python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common fonts-dejavu-mono x11-utils util-linux
 ```
 
-### Try it safely first
+## Try it safely first
 
 See it as a GIF, with nothing put on your desktop:
 
@@ -102,7 +32,7 @@ Then run it live for 10 seconds:
 python3 xfce/animate.py --seed 7 --cell 7 --white .95 --seconds 10
 ```
 
-### Run it
+## Run it
 
 ```sh
 xfce/ascii-wallpaper start     # keeps running; use a separate terminal, or add & at the end
@@ -118,7 +48,7 @@ xfce/ascii-wallpaper start -p digital-rain --cell 10 --colors '#e0559a,#c04fb0,#
 
 To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Errors go to `~/.local/state/ascii-wallpaper.log`.
 
-### Options
+## Options
 
 | Option | What it does |
 |---|---|
@@ -134,7 +64,7 @@ To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Erro
 | `--seconds N` | Stop after this long |
 | `--gif FILE`, `--size WxH` | Save a GIF instead (they don't loop seamlessly) |
 
-### Start it at login
+## Start it at login
 
 Run this from the project folder, and don't move the folder afterwards:
 
@@ -154,7 +84,7 @@ To undo it:
 rm ~/.config/autostart/ascii-wallpaper.desktop
 ```
 
-### Good to know
+## Good to know
 
 - **It hides desktop icons** while it runs. They come back when you stop it.
 - **It stays below your windows.** It's a desktop-type window, checks its position about twice a second, and closes itself if it's ever above a normal window. If that happens, the launcher doesn't restart it.
@@ -175,7 +105,7 @@ xfconf-query -c xfce4-screensaver -n -p /saver/themes/list -a -t string -s scree
 xfconf-query -c xfce4-screensaver -n -p /screensavers/xfce-personal-slideshow/arguments -t string -s "--location=$HOME/.local/share/backgrounds/lockscreen"
 ```
 
-The password screen shows your regular XFCE wallpaper, so set that as described above. To go back to the screensaver's defaults:
+The password screen shows your regular XFCE wallpaper, so set that as described in the [main README](../README.md#use-them). To go back to the screensaver's defaults:
 
 ```sh
 for p in /saver/mode /saver/themes/list /screensavers/xfce-personal-slideshow/arguments; do

@@ -2,7 +2,7 @@
 
 [![Screen recording of the animated ASCII ubuntu-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md#animated-ascii-wallpaper)
 
-*The [animated ASCII wallpaper](xfce/README.md#animated-ascii-wallpaper) for XFCE. Below: the still `ubuntu-triangles` wallpaper it's drawn from.*
+*Animated ASCII version: see the [`xfce` folder](xfce/README.md). Below: the still `ubuntu-triangles` wallpaper it's drawn from.*
 
 ![XFCE desktop using the ubuntu-triangles wallpaper](screenshot.png)
 
@@ -28,13 +28,66 @@ They're in [`backgrounds/`](backgrounds/):
 
 ## Use them
 
-Download the PNGs you like and choose one in your desktop's wallpaper settings.
+Download the set and copy it somewhere permanent:
 
-**Linux and XFCE commands, the generator's options, and the animated ASCII wallpaper are in [`xfce/`](xfce/README.md).**
+```sh
+git clone https://github.com/otisranson/geometric-wallpapers.git
+cd geometric-wallpapers
+mkdir -p ~/.local/share/backgrounds/geometric
+cp backgrounds/0*.png ~/.local/share/backgrounds/geometric/
+```
+
+Then choose one in your desktop's wallpaper settings. On XFCE you can also do it from a terminal:
+
+```sh
+# list your monitor/workspace properties
+xfconf-query -c xfce4-desktop -l | grep last-image
+
+# set the wallpaper, using a property from that list
+xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geometric/07-ubuntu-triangles.png
+```
+
+## Generate your own
+
+```sh
+# something new every time
+python3 backgrounds/generate.py --random
+
+# a properly different layout, not just a reshuffle
+python3 backgrounds/generate.py -p ubuntu-triangles --wild
+
+# plum code rain
+python3 backgrounds/generate.py -p digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
+
+# a new 4K hex grid with bigger shapes
+python3 backgrounds/generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
+```
+
+| Option | What it does |
+|---|---|
+| `-p`, `--pattern NAME` | Pattern to draw. Repeat or comma-separate for several (default: all) |
+| `-s`, `--size WxH` | Image size, 64 to 16384 per side (default: 2508x1174) |
+| `-r`, `--random` | A different variation every run. The seed it picks is printed and put in the filename |
+| `-w`, `--wild` | Also randomizes shape size, layout and color direction, for every pattern. Picks a random seed unless you give `--seed` |
+| `--seed N` | A specific variation. The same seed and options draw the same image again |
+| `--scale N` | Shape size multiplier, 0.25 to 20 |
+| `--colors LIST` | One or more hex colors, comma-separated. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
+| `-o`, `--out DIR` | Output folder (default: `./generated`) |
+| `-f`, `--force` | Overwrite existing files |
+| `-l`, `--list` | List the patterns |
+| `-h`, `--help` | Show help |
+
+**With no options**, it redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
+
+It needs Python 3 and PyGObject with GdkPixbuf and its SVG loader. The contact sheet also needs Pillow and the DejaVu Sans Mono font. Very large images with a small `--scale` can be slow.
+
+## Animated ASCII wallpaper
+
+See the [`xfce` folder](xfce/README.md).
 
 ## Seeds for these wallpapers
 
-These options to `backgrounds/generate.py` recreate the published images at the default size. See [`xfce/`](xfce/README.md) for how to run it.
+These recreate the published images at the default size:
 
 | Wallpaper | Seed | Options |
 |---|---|---|
@@ -48,6 +101,12 @@ These options to `backgrounds/generate.py` recreate the published images at the 
 | `08-lowpoly-slate.png` | 11 | `-p lowpoly-slate --seed 11` |
 | `09-digital-rain.png` | 17 | `-p digital-rain --seed 17` |
 | Plum digital rain (not in the folder) | 17 | `-p digital-rain --seed 17 --colors '#e0559a,#c04fb0,#8e4585'` |
+
+For example:
+
+```sh
+python3 backgrounds/generate.py -p ubuntu-triangles --seed 7
+```
 
 The seed isn't the whole recipe: use the same `--size`, `--scale`, `--colors` and `--wild` setting too. Other versions of the SVG renderer or of this script may give small differences.
 
