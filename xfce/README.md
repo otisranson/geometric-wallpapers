@@ -72,7 +72,7 @@ python3 backgrounds/generate.py -p ubuntu-triangles --seed 7
 
 ## Animated ASCII wallpaper
 
-![A frame of the animated ASCII ubuntu-triangles wallpaper running on an XFCE desktop](screenshot.png)
+![Screen recording of the animated ASCII ubuntu-triangles wallpaper on an XFCE desktop](animation.gif)
 
 `xfce/animate.py` draws any of the nine patterns as moving ASCII characters, live behind your windows.
 
