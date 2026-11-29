@@ -1,6 +1,6 @@
 # Geometric Wallpapers
 
-**A procedural wallpaper generator for the Linux desktop.** Pick a template, give it a seed, and a Python script draws the wallpaper from scratch: as a crisp picture, as text characters, or as an ASCII animation you can save or run live on your desktop.
+**A procedural wallpaper generator for the Linux desktop.** Every picture is code: a template lays out the design, and small modeled parts such as triangles, cubes, wires and logic gates fill it. Any part can go in any template, stacked in up to three layers of depth. Save it as a picture or an animated GIF, draw it in text characters, play it in a terminal or run it live on your desktop.
 
 [![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md)
 
@@ -8,19 +8,40 @@
 
 ![XFCE desktop using the linux-triangles wallpaper](screenshot.png)
 
-## Background
+![Four wallpapers built from parts in layers](examples.png)
 
-Geometric Wallpapers started as a set of still wallpapers for an XFCE desktop. The script that drew them became the project: it gained options, more templates, and a text-character mode that can move.
+*Built from parts, in layers: cubes over stars over hexagons, triangles over hexagons over circles, hexagons over cubes over triangles, and logic gates over hexagons over stars. The commands are in [Layers](#layers).*
 
-There are no source images, and no image model draws the pictures. Each template is a short piece of Python that works out where every triangle, wire or glyph goes, writes the result as SVG, and renders it to a PNG at the size you ask for.
+## Contents
 
-The randomness comes from a seed, so a picture is a recipe rather than a file. Run the same template, seed and options again and you get the same wallpaper. Change the seed and you get a new one. The scripts were made with Claude Code.
+- [How it works](#how-it-works)
+- [Templates](#templates)
+- [Use the ready-made pictures](#use-them)
+- [Generate your own](#generate-your-own)
+- [Build from parts](#build-from-parts)
+- [Turn a picture into text](#turn-it-into-text)
+- [What's inside](#whats-inside)
+- [License](#license)
+
+## How it works
+
+There are no source images, and no image model draws the pictures. The scripts work out where every triangle, wire or glyph goes and draw it at the size you ask for. The randomness comes from a seed, so a picture is a recipe rather than a file: the same template, seed and options give the same wallpaper again.
+
+There are two ways to draw a template:
+
+- **Flat**, the original way. Each template draws its own shapes as SVG. This makes the ready-made pictures, and `--wild` and `--shape` belong to it.
+- **From parts.** A wallpaper is put together from a background, a template and parts:
+  - The **template** gives the background and says where things go, how big they are, what color they are and how they move.
+  - The **parts** are small models, one Python file each. They know what they look like, and nothing about the template they're in.
+  - **Layers** stack up to three of these arrangements for depth.
+
+The project started as a set of still wallpapers for an XFCE desktop. The scripts were made with Claude Code.
 
 ## Templates
 
 ![All nine templates](backgrounds/contact-sheet.png)
 
-There are nine. The options call them *patterns*, and you choose one with `-p`. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are nine. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
@@ -57,7 +78,7 @@ xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geomet
 
 ## Generate your own
 
-You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. The contact sheet also needs Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
+You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. Building from parts and the contact sheet also need Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
 
 ```sh
 sudo apt install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common python3-pil fonts-dejavu-mono
@@ -91,6 +112,8 @@ python3 generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
 **Careful:** with no options at all, the script redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
 
 ### `generate.py` options
+
+These are for both ways of drawing, except `--wild` and `--shape`, which are flat only. The rest are in [Build from parts](#build-from-parts).
 
 **What to draw**
 
@@ -140,11 +163,113 @@ So this draws it again:
 python3 generate.py -p linux-triangles --seed 42 --wild --shape hexagon
 ```
 
-Filenames list only the first four colors, so keep a note of longer `--colors` lists. Other versions of the SVG renderer or of these scripts may give small differences.
+Filenames list only the first four colors, so keep a note of longer `--colors` lists. Pictures built from parts end in `-model`, and their names list the parts and layers. Other versions of the SVG renderer, Pillow or these scripts may give small differences.
+
+## Build from parts
+
+Add any of the options in this section and the template is built from parts:
+
+```sh
+# the template's own parts, as solid objects
+python3 generate.py -p hex-grid --model
+
+# a circuit board with hexagons in place of its gates
+python3 generate.py -p circuit -a hexagon
+
+# a mix of parts
+python3 generate.py -p iso-cubes -a star,cube,octagon
+
+# swap one role: stars for the vias
+python3 generate.py -p circuit-traces -a via=star
+```
+
+### Parts
+
+| Kind | Names |
+|---|---|
+| Polygons | `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star`, `circle` |
+| Logic gates | `and-gate`, `nand-gate`, `or-gate`, `nor-gate`, `xor-gate`, `not-gate` |
+| Circuit | `circuit` (a small circuit of gates, wires and vias), `via` |
+| Solids | `cube`, `slab` |
+| Paths | `wire`, `arc` |
+| Text | `glyph` |
+
+`circuit` is also the name of a template. `-a circuit` and `--layer circuit` mean the part, a little circuit in every place. `-p circuit` means the template, one big board wired together.
+
+### Roles
+
+A role is one kind of place in a template. A part named on its own goes in `main`, or in `wire` for `circuit-traces`, which has no `main`. To fill another role, write `ROLE=PART`. `python3 generate.py --parts` lists them all.
+
+| Template | Roles |
+|---|---|
+| `circuit` | `main` (the gates), `wire`, `leg` (the wires that reach a gate), `via` |
+| `circuit-traces` | `wire`, `via` |
+| `gruvbox-truchet` | `main` (the thick lines), `thin` |
+| `nord-peaks` | `main` (the peaks), `ground` |
+| the other five | `main` |
+
+A part that isn't a path, put in a path's place, is strung along it like beads.
+
+### Layers
+
+Name the part for each layer, from the back to the front, up to three:
+
+```sh
+python3 generate.py -p iso-cubes --layer hexagon --layer star --layer cube
+python3 generate.py -p linux-triangles --layer circle --layer hexagon --layer triangle
+python3 generate.py -p hex-grid --layer triangle --layer cube --layer hexagon
+python3 generate.py -p circuit --layer star --layer hexagon --layer own
+```
+
+A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-p`. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
+
+The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers.
+
+### Moving and in text
+
+```sh
+# an 8-second GIF that loops
+python3 generate.py -p iso-cubes --layer hexagon --layer cube --gif
+
+# a still drawn with characters
+python3 generate.py -p linux-triangles --ascii
+
+# play it in the terminal; Ctrl+C stops
+python3 generate.py -p iso-cubes --terminal
+```
+
+### Options for parts
+
+| Option | What it does |
+|---|---|
+| `-a`, `--asset PART` | Build from this part: `NAME`, a mix `NAME,NAME`, or `ROLE=NAME` to swap one role. Repeat it for several roles |
+| `--layer PART` | Add a layer built from this part, back to front, up to three. With it, `--asset` only swaps other roles |
+| `--model` | Build from the template's own parts |
+| `--ascii` | Draw with text characters |
+| `--gif` | Save the 8-second loop (default size: 960x450) |
+| `--terminal` | Play one template in the terminal, in 24-bit color |
+| `--time SEC` | Draw this moment of the 8-second loop |
+| `--parts` | List the parts, and the roles in each template |
+
+These work with `--seed`, `--random`, `--colors`, `--size`, `--scale`, `--out` and `--force`, but not yet with `--wild` or `--shape`. The size of the shapes follows the picture, so a 4K wallpaper shows the same amount as a small one; use `--scale` to change that.
+
+### Known limits
+
+Building from parts is new and still being worked on:
+
+- Logic gates come out dark on some templates, and the `circuit` part is small. Try `--scale 4`.
+- Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
+- `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
+- Characters can't blur, so layers show less depth in text.
+
+### Add your own
+
+- **A part:** put a file in `assets/` with a class based on `Asset`, `Block` (a raised shape), `Run` (a path) or `Gate` from `assets/base.py`, and give it a `name`. It's found automatically. `assets/hexagon.py` is a short one to copy.
+- **A template:** put a file in `templates/` with a class based on `Template`, whose `layout()` yields the places. It also needs an entry in `PATTERNS` in `generate.py` before `-p` accepts its name, which today means a flat version too.
 
 ## Turn it into text
 
-`animate.py` turns a picture into text characters, moving or still. It needs Python 3, Pillow and the DejaVu Sans Mono font:
+`animate.py` turns a finished picture into text characters, moving or still. That's different from `generate.py --ascii`, which draws the model itself in characters. It needs Python 3, Pillow and the DejaVu Sans Mono font:
 
 ```sh
 sudo apt install python3-pil fonts-dejavu-mono
@@ -197,10 +322,14 @@ It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README
 
 | Path | What it is |
 |---|---|
-| [`generate.py`](generate.py) | The generator and all nine templates |
-| [`animate.py`](animate.py) | Turns a picture into text characters, moving or still |
+| [`generate.py`](generate.py) | The generator: the flat templates, and building from parts |
+| [`assets/`](assets/) | The parts, one file each |
+| [`templates/`](templates/) | The nine layouts that parts go into, one file each |
+| [`animate.py`](animate.py) | Turns a finished picture into text characters, moving, still or live |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |
+| [`old/`](old/) | Earlier versions, kept for reference |
+| [`CLAUDE.md`](CLAUDE.md) | Notes for working on the project with Claude Code |
 
 ## Credits
 
@@ -208,7 +337,7 @@ Original patterns generated by the included scripts, which were made with Claude
 
 ## License
 
-- **Scripts** (`generate.py`, `animate.py` and everything in `xfce/`): [MIT](LICENSE)
+- **Scripts** (`generate.py`, `animate.py` and everything in `assets/`, `templates/`, `old/` and `xfce/`): [MIT](LICENSE)
 - **Wallpapers and contact sheet** (the PNGs in `backgrounds/`): [CC0 1.0](backgrounds/LICENSE-CC0.txt), free to use for anything, no credit needed
 
-`screenshot.png` is just for illustration. The desktop icons in it belong to their own projects and aren't covered by CC0.
+`screenshot.png` and `examples.png` are just for illustration. The desktop icons in the screenshot belong to their own projects and aren't covered by CC0.
