@@ -4,7 +4,7 @@
 
 Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
 
-It takes two steps. `backgrounds/generate.py` makes a picture, and `xfce/animate.py` turns that picture into moving ASCII characters: a GIF, or live behind your windows.
+It takes two steps. `generate.py` makes a picture, and `animate.py` turns that picture into ASCII characters: an animated GIF, a still PNG, or live behind your windows.
 
 ## What you need
 
@@ -23,25 +23,31 @@ sudo apt install python3-pil python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common fon
 Make a picture you like, then animate it:
 
 ```sh
-python3 backgrounds/generate.py -p linux-triangles --seed 42
-python3 xfce/animate.py
+python3 generate.py -p linux-triangles --seed 42
+python3 animate.py
 ```
 
-With no picture named, it animates the newest one in `generated/`, skipping `--ascii` stills. The GIF goes in `generated/` too, as `linux-triangles-2508x1174-seed42-animated.gif`. You can also name a picture:
+With no picture named, it animates the newest one in `generated/`, skipping `-ascii` stills. The GIF goes in `generated/` too, as `linux-triangles-2508x1174-seed42-animated.gif`. You can also name a picture:
 
 ```sh
-python3 xfce/animate.py backgrounds/04-circuit.png
-python3 xfce/animate.py backgrounds/03-hex-grid.png --effect pulse --seconds 6
+python3 animate.py backgrounds/04-circuit.png
+python3 animate.py backgrounds/03-hex-grid.png --effect pulse --seconds 6
 ```
 
-The template, seed, colors and layout all come from the picture, so choose those with `generate.py`. Animate the normal picture rather than its `--ascii` version.
+The template, seed, colors and layout all come from the picture, so choose those with `generate.py`. Animate the normal picture rather than its `-ascii` version.
+
+For a still PNG instead, add `--ascii`. This saves `03-hex-grid-ascii.png`:
+
+```sh
+python3 animate.py backgrounds/03-hex-grid.png --ascii
+```
 
 ## Run it on your desktop
 
 Try it live for 10 seconds first:
 
 ```sh
-python3 xfce/animate.py backgrounds/07-linux-triangles.png --live --cell 7 --white .95 --seconds 10
+python3 animate.py backgrounds/07-linux-triangles.png --live --cell 7 --white .95 --seconds 10
 ```
 
 Then keep it running with the launcher:
@@ -64,18 +70,19 @@ To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Erro
 
 | Option | What it does |
 |---|---|
-| `PICTURE` | The picture to animate (default: the newest one in `./generated`) |
+| `PICTURE` | The picture to use (default: the newest one in the project's `generated/`) |
+| `--ascii` | Save a still PNG made of text characters instead of a GIF. Can't be combined with `--live`, `--effect`, `--white`, `--fps` or `--seconds` |
 | `--effect NAME` | How it moves: `rain`, `wave`, `shimmer`, `pulse`, or `auto` (the default), which uses rain for `digital-rain` pictures and wave for the rest |
-| `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 7 for a GIF, 10 when live) |
+| `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 7 for a GIF, 10 for a still or live) |
 | `--white N` | Fade the highlights to white, 0 (off, the default) to 1 |
 | `--fps N` | Frames per second (default: 10) |
 | `--seconds N` | How long it lasts (default: 4 for a GIF, until you stop it when live) |
 | `--live` | Run it on the desktop instead of saving a GIF |
-| `-s`, `--size WxH` | GIF size (default: 1280 wide, in the shape of the picture). The picture is cropped to fill it |
-| `-o`, `--out DIR` | Folder for the GIF (default: `./generated`) |
-| `-f`, `--force` | Overwrite an existing GIF |
+| `-s`, `--size WxH` | Output size (default: the same as the picture for a still; 1280 wide, in its shape, for a GIF). The picture is cropped to fill it |
+| `-o`, `--out DIR` | Output folder (default: the project's `generated/`) |
+| `-f`, `--force` | Overwrite an existing file |
 
-GIFs don't loop seamlessly, and can have at most 600 frames.
+GIFs don't loop seamlessly, and can have at most 600 frames and 4096 pixels per side.
 
 ## Start it at login
 

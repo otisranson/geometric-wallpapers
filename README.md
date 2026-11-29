@@ -57,38 +57,35 @@ xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geomet
 
 ## Generate your own
 
-You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. `--ascii` and the contact sheet also need Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
+You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. `animate.py` and the contact sheet also need Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
 
 ```sh
 sudo apt install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common python3-pil fonts-dejavu-mono
 ```
 
-Run these from the project folder. Pictures are saved in `generated/`:
+Run these from the project folder. Pictures are saved in its `generated/` folder:
 
 ```sh
 # one template, standard version
-python3 backgrounds/generate.py -p linux-triangles
+python3 generate.py -p linux-triangles
 
 # one template, variation 42
-python3 backgrounds/generate.py -p linux-triangles --seed 42
+python3 generate.py -p linux-triangles --seed 42
 
 # a new variation of all nine
-python3 backgrounds/generate.py --random
+python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
-python3 backgrounds/generate.py -p linux-triangles --wild
+python3 generate.py -p linux-triangles --wild
 
 # the same idea, but made of hexagons
-python3 backgrounds/generate.py -p linux-triangles --wild --shape hexagon
-
-# drawn in text characters
-python3 backgrounds/generate.py -p hex-grid --ascii
+python3 generate.py -p linux-triangles --wild --shape hexagon
 
 # plum code rain, saved somewhere else
-python3 backgrounds/generate.py -p digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
+python3 generate.py -p digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
 
 # a 4K hex grid with bigger shapes
-python3 backgrounds/generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
+python3 generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
 ```
 
 **Careful:** with no options at all, the script redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
@@ -118,7 +115,6 @@ Without `--seed`, `--random` or `--wild`, each template draws its standard versi
 | Option | What it does |
 |---|---|
 | `--colors LIST` | One or more hex colors, comma-separated and in quotes. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
-| `--ascii` | Draw the picture out of text characters, as a still PNG |
 | `-s`, `--size WxH` | Image size, 64 to 16384 per side (default: 2508x1174) |
 | `--scale N` | Shape size multiplier, 0.25 to 20 (default: 1). Very large images with a small scale can be slow |
 
@@ -126,45 +122,50 @@ Without `--seed`, `--random` or `--wild`, each template draws its standard versi
 
 | Option | What it does |
 |---|---|
-| `-o`, `--out DIR` | Output folder (default: `generated` in the folder you run it from) |
+| `-o`, `--out DIR` | Output folder (default: the project's `generated/`, wherever you run it from) |
 | `-f`, `--force` | Overwrite a picture that already exists, instead of stopping |
 | `-h`, `--help` | Show help |
 
 ### Get a picture back
 
-The filename is most of the recipe. This one is `linux-triangles` at the default size, seed 42, wild, in hexagons, as text:
+The filename is most of the recipe. This one is `linux-triangles` at the default size, seed 42, wild, in hexagons:
 
 ```
-linux-triangles-2508x1174-seed42-wild-hexagon-ascii.png
+linux-triangles-2508x1174-seed42-wild-hexagon.png
 ```
 
 So this draws it again:
 
 ```sh
-python3 backgrounds/generate.py -p linux-triangles --seed 42 --wild --shape hexagon --ascii
+python3 generate.py -p linux-triangles --seed 42 --wild --shape hexagon
 ```
 
 Filenames list only the first four colors, so keep a note of longer `--colors` lists. Other versions of the SVG renderer or of these scripts may give small differences.
 
-## Animated ASCII wallpaper
+## Turn it into text
 
-Make a picture with `generate.py`, then bring it to life with `animate.py`. It saves a GIF next to the picture in `generated/`:
+Make a picture with `generate.py`, then turn it into text characters with `animate.py`. Both save to `generated/`:
 
 ```sh
-python3 backgrounds/generate.py -p linux-triangles --seed 42
-python3 xfce/animate.py
+python3 generate.py -p linux-triangles --seed 42
+
+# an animated GIF
+python3 animate.py
+
+# a still PNG
+python3 animate.py --ascii
 ```
 
-It can also run live behind your windows on XFCE. Setup, options and a launcher are in the [`xfce` folder](xfce/README.md).
+It uses the newest picture in `generated/` unless you name another. It can also run live behind your windows on XFCE. All its options, and the desktop launcher, are in the [`xfce` folder](xfce/README.md).
 
 ## What's inside
 
 | Path | What it is |
 |---|---|
-| [`backgrounds/generate.py`](backgrounds/generate.py) | The generator and all nine templates |
-| [`backgrounds/asciiart.py`](backgrounds/asciiart.py) | Turns a picture into text characters, for `--ascii` and the animation |
+| [`generate.py`](generate.py) | The generator and all nine templates |
+| [`animate.py`](animate.py) | Turns a picture into text characters, moving or still |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
-| [`xfce/`](xfce/) | The animated wallpaper, its launcher and its guide |
+| [`xfce/`](xfce/) | The animation guide, the desktop launcher and the recording |
 
 ## Credits
 
@@ -172,7 +173,7 @@ Original patterns generated by the included scripts, which were made with Claude
 
 ## License
 
-- **Scripts** (`backgrounds/generate.py`, `backgrounds/asciiart.py` and everything in `xfce/`): [MIT](LICENSE)
+- **Scripts** (`generate.py`, `animate.py` and everything in `xfce/`): [MIT](LICENSE)
 - **Wallpapers and contact sheet** (the PNGs in `backgrounds/`): [CC0 1.0](backgrounds/LICENSE-CC0.txt), free to use for anything, no credit needed
 
 `screenshot.png` is just for illustration. The desktop icons in it belong to their own projects and aren't covered by CC0.

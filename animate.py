@@ -1,13 +1,46 @@
 #!/usr/bin/env python3
-"""Animate a picture made by generate.py as ASCII art: save a GIF, or run it live behind your windows on X11."""
+"""Turn a picture made by generate.py into ASCII art: an animated GIF, a still PNG, or live behind your windows on X11."""
 import argparse, ctypes as C, glob, math, os, random, re, signal, sys, time
-from PIL import Image, ImageChops
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 sys.dont_write_bytecode=True
-sys.path.insert(0,os.path.join(os.path.dirname(os.path.realpath(__file__)),'..','backgrounds'))
-from asciiart import EDGES, FONT, RAMP, cells, mask
+ROOT=os.path.dirname(os.path.realpath(__file__))
+GENERATED=os.path.join(ROOT,'generated') # where generate.py puts its pictures
 EFFECTS=('auto','wave','rain','shimmer','pulse')
 LEVELS=12
 WHITE=0 # how far the brightest level fades to white, 0 to 1
+FONT='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
+RAMP=" .,:;-=+*oxO#%@" # sparse to dense; the first is blank
+EDGES='|/-\\'
+def mask(g,cw,ch):
+    k=4; im=Image.new('L',(cw*k,ch*k),0)
+    if g!=' ': ImageDraw.Draw(im).text((cw*k/2,ch*k/2),g,fill=255,font=ImageFont.truetype(FONT,int(cw*k*1.6)),anchor='mm')
+    return im.resize((cw,ch),Image.LANCZOS)
+def text_cells(img,cw):
+    """Return cols, rows, per-cell colors, brightness (0-1) and edge direction (-1 for none)."""
+    ch=round(cw*1.7); cols,rows=-(-img.width//cw),-(-img.height//ch)
+    sm=img.convert('RGB').resize((cols,rows),Image.BOX); px=list(sm.getdata()) if not hasattr(sm,'get_flattened_data') else list(sm.get_flattened_data())
+    raw=[.3*r+.59*g+.11*b for r,g,b in px]; o=sorted(raw); lo,hi=o[len(o)//50],o[min(len(o)-1,int(len(o)*.985))]
+    lum=[max(0,min(1,(v-lo)/max(6,hi-lo)))**.8 for v in raw]
+    edge=[-1]*len(px)
+    for y in range(1,rows-1):
+        for x in range(1,cols-1):
+            i=y*cols+x; a,b,c=lum[i-cols-1:i-cols+2]; d,_,f=lum[i-1:i+2]; g,h,j=lum[i+cols-1:i+cols+2]
+            gx,gy=c+2*f+j-a-2*d-g,(g+2*h+j-a-2*b-c)/1.7
+            if math.hypot(gx,gy)>1.5: edge[i]=int((math.atan2(gy,gx)+math.pi/8)%math.pi/(math.pi/4))%4
+    # a vertical edge has a sideways gradient, so direction 0 is "|"; order matches EDGES
+    # lift dim colors so glyphs stay readable on the dark background
+    out=[]
+    for r,g,b in px:
+        m=max(r,g,b,1); f=max(1,190/m) if m<190 else 1; f=min(f,6); out.append((min(255,int(r*f)),min(255,int(g*f)),min(255,int(b*f))))
+    return cols,rows,ch,out,lum,edge
+def still(img,bg,cw=10):
+    """Draw an image as characters on a plain dark background."""
+    cols,rows,ch,color,lum,edge=text_cells(img,cw); masks=[mask(g,cw,ch) for g in RAMP+EDGES]; n=len(RAMP)-1
+    ink=Image.new('RGB',(cols,rows)); ink.putdata([tuple(int(q*(.35+.65*v)) for q in c) for c,v in zip(color,lum)]); ink=ink.resize((cols*cw,rows*ch),Image.NEAREST); m=Image.new('L',ink.size,0)
+    for i,(v,e) in enumerate(zip(lum,edge)):
+        g=n+1+e if e>=0 and v>.12 else int(v*n+.5)
+        if g: m.paste(masks[g],(i%cols*cw,i//cols*ch))
+    out=Image.new('RGB',img.size,bg); box=(0,0)+img.size; out.paste(ink.crop(box),(0,0),m.crop(box)); return out
 def fit(img,w,h):
     """Scale and crop a picture to fill w by h."""
     k=max(w/img.width,h/img.height)
@@ -23,7 +56,7 @@ def backdrop(img):
 class Scene:
     """Works out, for any moment, which tile each cell shows. A tile is (glyph, color, level)."""
     def __init__(s,img,cw,effect,seed):
-        s.cols,s.rows,s.ch,color,s.lum,edge=cells(img,cw); s.cw=cw; r=random.Random(seed); s.effect=effect
+        s.cols,s.rows,s.ch,color,s.lum,edge=text_cells(img,cw); s.cw=cw; r=random.Random(seed); s.effect=effect
         strip=Image.new('RGB',(s.cols,s.rows)); strip.putdata(color); q=strip.quantize(16); pal=(q.getpalette()+[0]*48)[:48]
         s.pal=[tuple(pal[i*3:i*3+3]) for i in range(16)]; s.col=list(q.tobytes())
         s.n=len(RAMP); s.masks=[mask(g,cw,s.ch) for g in RAMP+EDGES]; s.edge=edge
@@ -188,39 +221,44 @@ def num(lo,hi,kind):
     return f
 def size_arg(v):
     m=re.fullmatch(r'(\d+)[xX](\d+)',v)
-    if not m or not all(64<=int(n)<=4096 for n in m.groups()): raise argparse.ArgumentTypeError('use WIDTHxHEIGHT, such as 960x540, from 64 to 4096 per side')
+    if not m or not all(64<=int(n)<=16384 for n in m.groups()): raise argparse.ArgumentTypeError('use WIDTHxHEIGHT, such as 960x540, from 64 to 16384 per side')
     return int(m[1]),int(m[2])
 def main():
     global WHITE
-    a=argparse.ArgumentParser(usage='animate.py [PICTURE] [options]',description='Animate a picture made by generate.py as ASCII art. Saves a GIF in ./generated.',
+    a=argparse.ArgumentParser(usage='animate.py [PICTURE] [options]',description='Turn a picture made by generate.py into ASCII art. Saves an animated GIF, or a still PNG with --ascii, in the project folder named generated.',
         epilog='Make the picture first, such as: generate.py -p linux-triangles --seed 42. Live mode runs until you press Ctrl+C. It hides desktop icons, and closes itself if it is ever above a normal window.',allow_abbrev=False)
-    a.add_argument('picture',nargs='?',metavar='PICTURE',help='the picture to animate (default: the newest one in ./generated)')
-    a.add_argument('--effect',choices=EFFECTS,default='auto',help='how it moves; auto uses rain for digital-rain pictures and wave for the rest')
-    a.add_argument('--cell',type=num(6,64,int),metavar='N',help='character cell width in pixels; the font is about 1.6 times this (default: 7 for a GIF, 10 when live)')
-    a.add_argument('--white',type=num(0,1,float),default=0,metavar='N',help='fade the highlights to white, 0 (off, the default) to 1')
-    a.add_argument('--fps',type=num(1,60,float),default=10,metavar='N',help='frames per second (default: 10)'); a.add_argument('--seconds',type=num(1,86400,float),metavar='N',help='how long it lasts (default: 4 for a GIF, until Ctrl+C when live)')
-    a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='GIF size (default: 1280 wide, in the shape of the picture)')
-    a.add_argument('-o','--out',metavar='DIR',help='folder for the GIF (default: ./generated)'); a.add_argument('-f','--force',action='store_true',help='overwrite an existing GIF')
+    a.add_argument('picture',nargs='?',metavar='PICTURE',help='the picture to use (default: the newest one in that folder)')
+    a.add_argument('--ascii',action='store_true',help='save a still PNG made of text characters, instead of a GIF')
+    a.add_argument('--effect',choices=EFFECTS,help='how it moves; auto uses rain for digital-rain pictures and wave for the rest')
+    a.add_argument('--cell',type=num(6,64,int),metavar='N',help='character cell width in pixels; the font is about 1.6 times this (default: 7 for a GIF, 10 for a still or live)')
+    a.add_argument('--white',type=num(0,1,float),metavar='N',help='fade the highlights to white, 0 (off, the default) to 1')
+    a.add_argument('--fps',type=num(1,60,float),metavar='N',help='frames per second (default: 10)'); a.add_argument('--seconds',type=num(1,86400,float),metavar='N',help='how long it lasts (default: 4 for a GIF, until Ctrl+C when live)')
+    a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='output size (default: the same as the picture for a still; 1280 wide, in its shape, for a GIF)')
+    a.add_argument('-o','--out',metavar='DIR',help='output folder (default: the project folder named generated)'); a.add_argument('-f','--force',action='store_true',help='overwrite an existing file')
     a.add_argument('--live',action='store_true',help='run it on the desktop behind your windows instead of saving a GIF')
-    v=a.parse_args(); WHITE=v.white
+    v=a.parse_args()
+    if v.ascii and (v.live or any(x is not None for x in(v.effect,v.white,v.fps,v.seconds))): a.error('--ascii makes a still, so it cannot be combined with --live, --effect, --white, --fps or --seconds')
+    chosen=v.effect not in(None,'auto'); v.fps=v.fps or 10; WHITE=v.white or 0
     if not os.path.exists(FONT): a.error(f'missing font {FONT} (install DejaVu Sans Mono)')
-    if v.live and (v.size or v.out or v.force): a.error('--size, --out and --force are for GIFs, not --live')
-    if not v.live and (v.seconds or 4)*v.fps>600: a.error('a GIF can have at most 600 frames')
+    if v.live and (v.size or v.out or v.force): a.error('--size, --out and --force are for saved files, not --live')
+    if not(v.live or v.ascii) and (v.seconds or 4)*v.fps>600: a.error('a GIF can have at most 600 frames')
     if not v.picture:
-        new=[p for p in glob.glob(os.path.join('generated','*.png')) if not p.endswith('-ascii.png')]
-        if not new: a.error('no pictures in ./generated yet; make one with generate.py first, or name a picture')
+        new=[p for p in glob.glob(os.path.join(glob.escape(GENERATED),'*.png')) if not p.endswith('-ascii.png')]
+        if not new: a.error(f'no pictures in {GENERATED} yet; make one with generate.py first, or name a picture')
         v.picture=max(new,key=os.path.getmtime); print(f'picture: {v.picture}',flush=True)
     try: img=Image.open(v.picture).convert('RGB')
     except (OSError,Image.DecompressionBombError) as e: a.error(f'cannot open {v.picture}: {e}')
     name=os.path.splitext(os.path.basename(v.picture))[0]
-    if name.endswith('-ascii'): a.error('that picture is already made of characters; use the one made without --ascii')
-    eff=v.effect if v.effect!='auto' else ('rain' if 'digital-rain' in name else 'wave')
+    if name.endswith('-ascii'): a.error('that picture is already made of characters; use the original one')
+    eff=v.effect if chosen else ('rain' if 'digital-rain' in name else 'wave')
     if not v.live:
-        k=1280/img.width; w,h=v.size or (1280,max(64,min(4096,round(img.height*k)))); p=os.path.join(os.path.expanduser(v.out or 'generated'),f'{name}-animated'+(f'-{eff}' if v.effect!='auto' else '')+'.gif')
+        k=1280/img.width; w,h=v.size or (img.size if v.ascii else (1280,max(64,min(4096,round(img.height*k))))); p=os.path.join(os.path.expanduser(v.out) if v.out else GENERATED,f'{name}-ascii.png' if v.ascii else f'{name}-animated'+(f'-{eff}' if chosen else '')+'.gif')
+        if not v.ascii and max(w,h)>4096: a.error('a GIF can be at most 4096 per side')
         if os.path.exists(p) and not v.force: a.error(f'{p} already exists (use --force to overwrite)')
     scr=Screen() if v.live else None
     if scr: w,h=scr.w,scr.h
     img=fit(img,w,h); bg=backdrop(img)
+    if v.ascii: os.makedirs(os.path.dirname(p) or '.',exist_ok=True); still(img,bg,v.cell or 10).save(p); print(p); return
     sc=Scene(img,v.cell or (10 if scr else 7),eff,7); back=Image.new('RGB',img.size,bg)
     if scr: live(scr,sc,back,v.fps,v.seconds); return
     cache={}; fr=[frame(sc,back,k/v.fps,cache) for k in range(max(2,round((v.seconds or 4)*v.fps)))]
