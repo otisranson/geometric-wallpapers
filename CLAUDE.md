@@ -11,7 +11,6 @@ Procedural wallpapers. The design: a template gives a base background and a list
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
 - `examples.png`, `examples-cymatics.png`: the layers and cymatics pictures in the README.
-- `old/`: earlier versions, kept for reference.
 - `xfce/`: the live desktop launcher and its README.
 
 A new part file is picked up automatically. A new template also needs an entry in `PATTERNS` in `generate.py`, because `-p` only accepts those names.
@@ -54,7 +53,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 
 ## Where things stand
 
-Stopped here on 2026-11-29. Every planned feature is in: parts, layers, proportional, cymatics, spirals and sunflower. Done from the bug list: dim gates, the `circuit` part's size, speed, and the `glyph` crash. After that fix, 1,474 combinations drew without errors: every part in every role of every template, and every part with layers, proportional, both, or `--cymatics`. Drawing without errors does not mean looking good.
+Stopped here on 2026-11-29. Every planned feature is in: parts, layers, proportional, cymatics, spirals and sunflower. Done from the bug list: dim gates, the `circuit` part's size, speed, and the `glyph` crash. After that fix, 1,474 combinations drew without errors: every part in every role of every template, and every part with layers, proportional, both, or `--cymatics`. Drawing without errors does not mean looking good. The `old/` folder of earlier versions was removed; commit `ae69888` is the last one that has it. What is left is listed below.
 
 ## Left to fix
 
