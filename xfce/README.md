@@ -1,45 +1,24 @@
-# Animated ASCII wallpaper
+# Live ASCII wallpaper for XFCE
 
 ![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](animation.gif)
 
-Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
+*Recorded before the palettes were extended to five colors.*
 
-It takes two steps. `generate.py` makes a picture, and `animate.py` turns that picture into ASCII characters: an animated GIF, a still PNG, or live behind your windows.
+This page is about running a picture as moving text characters on your desktop, behind your windows. To make pictures, animated GIFs or still ASCII pictures, see the [main README](../README.md): none of those need XFCE.
+
+Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
 
 ## What you need
 
 - XFCE on **X11** with a 24-bit display, running locally. It was developed and tested on Xfce 4.20 in a VirtualBox VM; other desktops and Wayland are untested
-- Python 3, Pillow, PyGObject with GdkPixbuf and its SVG loader, and the DejaVu Sans Mono font
+- Python 3, Pillow and the DejaVu Sans Mono font
 - `xprop`, `xwininfo` and `flock` for the launcher
+- For pictures of your own, what `generate.py` needs too: see [Generate your own](../README.md#generate-your-own). The ready-made ones in `backgrounds/` work without it
 
 On Ubuntu or Debian:
 
 ```sh
-sudo apt install python3-pil python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common fonts-dejavu-mono x11-utils util-linux
-```
-
-## Make an animation
-
-Make a picture you like, then animate it:
-
-```sh
-python3 generate.py -p linux-triangles --seed 42
-python3 animate.py
-```
-
-With no picture named, it animates the newest one in `generated/`, skipping `-ascii` stills. The GIF goes in `generated/` too, as `linux-triangles-2508x1174-seed42-animated.gif`. You can also name a picture:
-
-```sh
-python3 animate.py backgrounds/04-circuit.png
-python3 animate.py backgrounds/03-hex-grid.png --effect pulse --seconds 6
-```
-
-The template, seed, colors and layout all come from the picture, so choose those with `generate.py`. Animate the normal picture rather than its `-ascii` version.
-
-For a still PNG instead, add `--ascii`. This saves `03-hex-grid-ascii.png`:
-
-```sh
-python3 animate.py backgrounds/03-hex-grid.png --ascii
+sudo apt install python3-pil fonts-dejavu-mono x11-utils util-linux
 ```
 
 ## Run it on your desktop
@@ -58,31 +37,15 @@ xfce/ascii-wallpaper status
 xfce/ascii-wallpaper stop
 ```
 
-`start` takes a picture and any live options in place of its defaults:
+By default it runs `linux-triangles` with small text and white highlights. To run something else, give `start` a picture and any of `--effect`, `--cell`, `--white`, `--fps` and `--seconds`. They're explained in the [main README](../README.md#animatepy-options):
 
 ```sh
 xfce/ascii-wallpaper start backgrounds/08-digital-rain.png --cell 10
 ```
 
+**Name the picture whenever you give options.** Anything after `start` replaces all the defaults, including the picture. With only options, such as `start --cell 10`, it uses the newest picture in `generated/`, and stops with an error if there isn't one.
+
 To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Errors go to `~/.local/state/ascii-wallpaper.log`.
-
-## Options
-
-| Option | What it does |
-|---|---|
-| `PICTURE` | The picture to use (default: the newest one in the project's `generated/`) |
-| `--ascii` | Save a still PNG made of text characters instead of a GIF. Can't be combined with `--live`, `--effect`, `--white`, `--fps` or `--seconds` |
-| `--effect NAME` | How it moves: `rain`, `wave`, `shimmer`, `pulse`, or `auto` (the default), which uses rain for `digital-rain` pictures and wave for the rest |
-| `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 7 for a GIF, 10 for a still or live) |
-| `--white N` | Fade the highlights to white, 0 (off, the default) to 1 |
-| `--fps N` | Frames per second (default: 10) |
-| `--seconds N` | How long it lasts (default: 4 for a GIF, until you stop it when live) |
-| `--live` | Run it on the desktop instead of saving a GIF |
-| `-s`, `--size WxH` | Output size (default: the same as the picture for a still; 1280 wide, in its shape, for a GIF). The picture is cropped to fill it |
-| `-o`, `--out DIR` | Output folder (default: the project's `generated/`) |
-| `-f`, `--force` | Overwrite an existing file |
-
-GIFs don't loop seamlessly, and can have at most 600 frames and 4096 pixels per side.
 
 ## Start it at login
 

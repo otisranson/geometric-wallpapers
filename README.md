@@ -2,7 +2,7 @@
 
 **A procedural wallpaper generator for the Linux desktop.** Pick a template, give it a seed, and a Python script draws the wallpaper from scratch: as a crisp picture, as text characters, or as an ASCII animation you can save or run live on your desktop.
 
-[![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md#animated-ascii-wallpaper)
+[![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md)
 
 *The [animated ASCII version](xfce/README.md) of `linux-triangles`, recorded before the palettes were extended to five colors. Below, the still it's drawn from.*
 
@@ -57,7 +57,7 @@ xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geomet
 
 ## Generate your own
 
-You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. `animate.py` and the contact sheet also need Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
+You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. The contact sheet also needs Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
 
 ```sh
 sudo apt install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common python3-pil fonts-dejavu-mono
@@ -90,7 +90,7 @@ python3 generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
 
 **Careful:** with no options at all, the script redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
 
-### Options
+### `generate.py` options
 
 **What to draw**
 
@@ -144,19 +144,54 @@ Filenames list only the first four colors, so keep a note of longer `--colors` l
 
 ## Turn it into text
 
-Make a picture with `generate.py`, then turn it into text characters with `animate.py`. Both save to `generated/`:
+`animate.py` turns a picture into text characters, moving or still. It needs Python 3, Pillow and the DejaVu Sans Mono font:
+
+```sh
+sudo apt install python3-pil fonts-dejavu-mono
+```
+
+Make a picture with `generate.py`, then transform it. Both save to `generated/`:
 
 ```sh
 python3 generate.py -p linux-triangles --seed 42
 
-# an animated GIF
+# an animated GIF: linux-triangles-2508x1174-seed42-animated.gif
 python3 animate.py
 
-# a still PNG
+# a still PNG: linux-triangles-2508x1174-seed42-ascii.png
 python3 animate.py --ascii
 ```
 
-It uses the newest picture in `generated/` unless you name another. It can also run live behind your windows on XFCE. All its options, and the desktop launcher, are in the [`xfce` folder](xfce/README.md).
+With no picture named, it uses the newest one in `generated/`, skipping `-ascii` stills. You can also name one:
+
+```sh
+python3 animate.py backgrounds/04-circuit.png
+python3 animate.py backgrounds/03-hex-grid.png --effect pulse --seconds 6
+```
+
+The template, seed, colors and layout all come from the picture, so choose those with `generate.py`. Give it the normal picture rather than an `-ascii` one.
+
+### `animate.py` options
+
+| Option | What it does |
+|---|---|
+| `PICTURE` | The picture to use (default: the newest one in the project's `generated/`) |
+| `--ascii` | Save a still PNG made of text characters instead of a GIF. Can't be combined with `--live`, `--effect`, `--white`, `--fps` or `--seconds` |
+| `--effect NAME` | How it moves: `rain`, `wave`, `shimmer`, `pulse`, or `auto` (the default), which uses rain for `digital-rain` pictures and wave for the rest |
+| `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 7 for a GIF, 10 for a still or live) |
+| `--white N` | Fade the highlights to white, 0 (off, the default) to 1 |
+| `--fps N` | Frames per second (default: 10) |
+| `--seconds N` | How long it lasts (default: 4 for a GIF, until you stop it when live) |
+| `--live` | Run it on the desktop instead of saving a GIF |
+| `-s`, `--size WxH` | Output size (default: the same as the picture for a still; 1280 wide, in its shape, for a GIF). The picture is cropped to fill it |
+| `-o`, `--out DIR` | Output folder (default: the project's `generated/`) |
+| `-f`, `--force` | Overwrite an existing file |
+
+GIFs don't loop seamlessly, and can have at most 600 frames and 4096 pixels per side.
+
+### Live on your desktop
+
+It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README.md) for what that needs, a launcher, starting it at login and matching the lock screen.
 
 ## What's inside
 
@@ -165,7 +200,7 @@ It uses the newest picture in `generated/` unless you name another. It can also 
 | [`generate.py`](generate.py) | The generator and all nine templates |
 | [`animate.py`](animate.py) | Turns a picture into text characters, moving or still |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
-| [`xfce/`](xfce/) | The animation guide, the desktop launcher and the recording |
+| [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |
 
 ## Credits
 
