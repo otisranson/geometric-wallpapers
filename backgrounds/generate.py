@@ -113,15 +113,30 @@ def hexes():
             o.append(poly(P,mix('#0c1218',c,f*(.08+.55*h**pw)),mix('#16202a',c,f*.55),1.6))
     return o
 def circuit():
+    """Three layers of gates: the near one is raised and lit from the top left, the others sink out of focus behind it."""
+    seed(21); g,hotp=vary(34,20,66),vary(.3,.15,.5); near=gate_layer(g,hotp,0); far=gate_layer(g*.46,hotp*.8,2,g*.2); mid=gate_layer(g*.68,hotp*.9,1,g*.45)
+    grad_=lambda i,x,y,r,stops: f'<radialGradient id="{i}" gradientUnits="userSpaceOnUse" cx="{W*x:.1f}" cy="{H*y:.1f}" r="{max(W,H)*r:.1f}">'+''.join(f'<stop offset="{o}" stop-color="{c}" stop-opacity="{a}"/>' for o,c,a in stops)+'</radialGradient>'
+    fill=lambda i: f'<rect width="{W}" height="{H}" fill="url(#{i})"/>'; pad=g*2
+    blur=lambda i,r: f'<filter id="{i}" filterUnits="userSpaceOnUse" x="{-pad:.1f}" y="{-pad:.1f}" width="{W+2*pad:.1f}" height="{H+2*pad:.1f}"><feGaussianBlur stdDeviation="{r:.2f}"/></filter>'
+    defs='<defs>'+grad_('lamp',.28,.1,.85,[(0,'#2b6a58',.5),(.45,'#143a31',.28),(1,'#08130f',0)])+grad_('haze',.5,.5,.8,[(0,'#08130f',.3),(1,'#030806',.55)])+grad_('edge',.45,.42,.66,[(0,'#000000',0),(.55,'#000000',.06),(1,'#000000',.62)])+blur('soft1',g*.045)+blur('soft2',g*.1)+blur('shade',g*.16)+'</defs>'
+    return [defs,f'<rect width="{W}" height="{H}" fill="#050d0a"/>',fill('lamp'),'<g filter="url(#soft2)" opacity=".75">']+far[1]+['</g>',fill('haze'),'<g filter="url(#soft1)" opacity=".85">']+mid[1]+['</g>',fill('haze'),'<g filter="url(#shade)">']+near[0]+['</g>']+near[1]+[fill('edge')]
+def gate_layer(g,hotp,depth,shift=0):
     """Logic gates wired together, output to input. A signal with no clear path dives into the board at a via and comes up elsewhere."""
     import heapq
-    seed(21); g=vary(34,20,66); hotp=vary(.3,.15,.5); lw=g/34; D=[(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]
-    nx,ny=int(W//g)+1,int(H//g)+1; area=nx*ny; used=set(); under,over=[],[]; hues=cols('#39ff88','#22d3ee','#f5c542','#ff8a3d','#a78bfa')
-    mask,trace,silk='#08130f','#1f4a41','#5d7a70'; X=lambda n:(n[0]*g+8,n[1]*g+8)
-    def pad(n,c):
-        x,y=X(n)
-        if SHAPE: return poly(at(x,y,11*lw),mask,c,2.6*lw)
-        return f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{6*lw:.1f}" fill="{mask}" stroke="{c}" stroke-width="{3*lw:.1f}"/>'
+    lw=g/34; D=[(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]
+    nx,ny=int(W//g)+1,int(H//g)+1; area=nx*ny; used=set(); under,over=[],[]; fog=(0,.5,.72)[depth]; mask,trace,silk='#08130f','#2b6053','#7d9c91'; shadow,tops=[],[]
+    hues=[mix(c,mask,fog) for c in cols('#39ff88','#22d3ee','#f5c542','#ff8a3d','#a78bfa')]; trace,silk=mix(trace,mask,fog*.8),mix(silk,mask,fog)
+    X=lambda n:(n[0]*g+8-shift,n[1]*g+8-shift); lift=0 if depth else g*.3; drop=lambda pts,k=1: [(x+lift*.9*k,y+lift*1.5*k) for x,y in pts]
+    def cable(pts,c,w,hot): # a round wire: shadow, dark side, body, and a highlight along the top
+        if hot: under.append(line(pts,c,10*lw,.14 if depth else .1))
+        if depth: under.append(line(pts,c,w*lw,.9)); return
+        if hot: under.append(line(pts,c,20*lw,.06))
+        shadow.append(line(drop(pts,.55),'#000000',7*lw,.75)); under.append(line([(x+lw,y+1.5*lw) for x,y in pts],mix(c,'#000000',.62),5.4*lw)); under.append(line(pts,c,4.2*lw)); under.append(line([(x-.6*lw,y-.9*lw) for x,y in pts],mix(c,'#ffffff',.6 if hot else .28),1.2*lw,.85))
+    def pad(n,c): # a via: a raised collar around a hole
+        x,y=X(n); ring=(lambda r: at(x,y,r)) if SHAPE else (lambda r: [(x+a*r,y+b*r) for a,b in ngon(20)]); k=1.35 if SHAPE else 1
+        if depth: return poly(ring(6.5*lw*k),mask,c,3*lw)
+        shadow.append(poly(drop(ring(10*lw*k),.5),'#000000',op=.7)); o=poly([(a+lw,b+2*lw) for a,b in ring(9.4*lw*k)],mix(c,'#000000',.6))+poly(ring(9.4*lw*k),c)
+        return o+poly(ring(5.6*lw*k),'#010302')+line([(a+.7*lw,b+lw) for a,b in ring(5.6*lw*k)][10:19] if not SHAPE else ring(9.4*lw*k)[:2],mix(c,'#ffffff',.55),1.1*lw,.8)
     def free(n): return 0<=n[0]<nx and 0<=n[1]<ny and n not in used
     # gates: five nodes long and three wide, inputs on one end and the output on the other
     nets,gates,inputs={},[],[] # nets: wire node -> gate it belongs to
@@ -136,10 +151,7 @@ def circuit():
     # link every input back to the nearest wire it can reach that another gate drives, splitting wires where that is shorter
     fan=[0]*len(gates); fed=[set() for _ in gates]; stuck=[]; lead={}
     def color(k): return (gates[k][2],gates[k][1]) if k>=0 else (trace,False)
-    def wire(path,col,hot):
-        pts=[X(n) for n in path]
-        if hot: under.append(line(pts,col,10*lw,.12))
-        under.append(line(pts,col,2.6*lw,.95 if hot else .85))
+    def wire(path,col,hot): cable([X(n) for n in path],col,2.6,hot)
     def link(k,start,first):
         sx,sy=start; best={}; dirs=first; heap=[(0,0,start,dirs,None)]; t=0; done=0
         while heap and done<2600:
@@ -184,19 +196,48 @@ def circuit():
         if not fan[k]: a,b=N(3,0),N(2,0); stub(a,D.index((a[0]-b[0],a[1]-b[1])),col,hot)
         ink=col if hot else mix(trace,silk,.75); Q=lambda pts: [X(T(a,b)) for a,b in pts]; arc=[j/14 for j in range(15)]
         for b in([0] if kind=='not' else [-1,1]):
-            c,h=lead.get(N(-3,b),(trace,False)); pts=Q([(-3,b),(-2.2,b),(-1.75,b*.62),(-1.2,b*.62)])
-            if h: over.append(line(pts,c,10*lw,.12))
-            over.append(line(pts,c,2.6*lw,.95 if h else .85))
-        over.append(line(Q([(1.6,0),(3,0)]),col,2.6*lw,.95))
+            c,h=lead.get(N(-3,b),(trace,False)); pts=Q([(-3,b),(-2.2,b),(-1.75,b*.62),(-.5 if not depth else -1.2,b*.62)])
+            cable(pts,c,2.6,h)
+        cable(Q([(1.6 if depth else .9,0),(3,0)]),col,2.6,hot)
         if kind=='not': body=[(-1.3,-1),(1.35,0),(-1.3,1)]
         elif kind in('and','nand'): body=[(-1.5,-1.12),(.35,-1.12)]+[(.35+1.15*math.sin(v*math.pi),-1.12*math.cos(v*math.pi)) for v in arc]+[(-1.5,1.12)]
         else: body=[(-1.6+3.2*v,-1.12*(1-v**2.1)) for v in arc]+[(1.6-3.2*v,1.12*(1-(1-v)**2.1)) for v in arc]+[(-1.6+.55*math.sin(v*math.pi),1.12-2.24*v) for v in arc]
-        if hot: over.append(line(Q(body+body[:1]),col,9*lw,.13))
-        over.append(poly(Q(body),mix('#0d1715',col,.22 if hot else .12),ink,2.6*lw))
-        if kind=='xor': over.append(line(Q([(-1.95+.55*math.sin(v*math.pi),1.12-2.24*v) for v in arc]),ink,2.6*lw))
-        if kind in('nand','nor','not'): x,y=X(T(1.75,0)); over.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{g*.2:.1f}" fill="{mask}" stroke="{ink}" stroke-width="{2.4*lw:.1f}"/>')
-        if SHAPE: x,y=X(T(-.15 if kind!='not' else -.5,0)); over.append(poly(at(x,y,g*.42),mix('#0d1715',ink,.25),ink,1.8*lw))
-    return under+over
+        B=Q(body); back=Q([(-1.95+.55*math.sin(v*math.pi),1.12-2.24*v) for v in arc]) if kind=='xor' else None
+        bub=X(T(1.78,0)) if kind in('nand','nor','not') else None; disc=lambda c,r: [(c[0]+a*r,c[1]+b*r) for a,b in ngon(20)]
+        base=mix('#12231e',col,.34 if hot else .16); base=mix(base,mask,fog*.8)
+        if depth:
+            if hot: over.append(line(B+B[:1],col,9*lw,.13))
+            over.append(poly(B,base,ink,2.6*lw))
+            if back: over.append(line(back,ink,2.6*lw))
+            if bub: over.append(poly(disc(bub,g*.2),mask,ink,2.4*lw))
+            continue
+        up=lambda pts,z: [(x-lift*.5*z,y-lift*.85*z) for x,y in pts] # the gate stands on the board, and its top leans toward the light
+        shadow.append(poly(drop(B,1.5),'#000000',op=.85)); shadow.append(poly(drop(B,.6),'#000000',op=.6))
+        if hot: # light spilling onto the board
+            shadow.append(poly([((x-X(T(0,0))[0])*1.5+X(T(0,0))[0],(y-X(T(0,0))[1])*1.5+X(T(0,0))[1]) for x,y in B],col,op=.2))
+            for w,op in((26,.05),(15,.08)): over.append(line(B+B[:1],col,w*lw,op))
+        if bub: shadow.append(poly(drop(disc(bub,g*.24)),'#000000',op=.7))
+        if back: cable(back,ink,2.6,hot)
+        n=len(B); cx,cy=sum(x for x,_ in B)/n,sum(y for _,y in B)/n; lo,hi=up(B,-.2),up(B,1); walls=[]
+        for q in range(n): # sides, each shaded by the way it faces
+            (ax,ay),(bx,by)=B[q],B[(q+1)%n]; nx_,ny_=by-ay,ax-bx; l=math.hypot(nx_,ny_)
+            if l<.01: continue
+            if nx_*((ax+bx)/2-cx)+ny_*((ay+by)/2-cy)<0: nx_,ny_=-nx_,-ny_
+            f=(nx_*.5+ny_*.85)/l; walls.append((f,poly([lo[q],lo[(q+1)%n],hi[(q+1)%n],hi[q]],mix(base,'#000000',.3+.42*max(0,f)),mix(base,'#000000',.3+.42*max(0,f)),.6*lw)))
+        over+=[p for _,p in sorted(walls,key=lambda w:w[0])]
+        if bub: over.append(poly([(x+lw,y+3*lw) for x,y in disc(bub,g*.25)],mix(ink,'#000000',.65))+poly(disc(bub,g*.25),ink)+poly(disc(bub,g*.15),mask))
+        xs,ys=[x for x,_ in hi],[y for _,y in hi]; gid=f'g{k}'
+        over.append(f'<linearGradient id="{gid}" gradientUnits="userSpaceOnUse" x1="{min(xs):.1f}" y1="{min(ys):.1f}" x2="{max(xs):.1f}" y2="{max(ys):.1f}"><stop offset="0" stop-color="{mix(base,"#ffffff",.3 if hot else .2)}"/><stop offset=".45" stop-color="{base}"/><stop offset="1" stop-color="{mix(base,"#000000",.5)}"/></linearGradient>')
+        over.append(poly(hi,f'url(#{gid})',ink,2.4*lw)); hx,hy=sum(xs)/n,sum(ys)/n; inner=lambda t: [(hx+(x-hx)*t,hy+(y-hy)*t) for x,y in hi]
+        over.append(poly(inner(.8),'none',mix(base,'#ffffff' if hot else ink,.3),1.1*lw,.7)) # a bevel
+        for q in range(n): # the edges that catch the light
+            (ax,ay),(bx,by)=hi[q],hi[(q+1)%n]; nx_,ny_=by-ay,ax-bx; l=math.hypot(nx_,ny_)
+            if l<.01: continue
+            if nx_*((ax+bx)/2-hx)+ny_*((ay+by)/2-hy)<0: nx_,ny_=-nx_,-ny_
+            f=-(nx_*.5+ny_*.85)/l
+            if f>.15: over.append(line([hi[q],hi[(q+1)%n]],mix(ink,'#ffffff',.75),1.5*lw,round(f*.8,2)))
+        if SHAPE: over.append(poly(at(*up([X(T(-.15 if kind!='not' else -.5,0))],1)[0],g*.42),mix(base,'#000000',.45),ink,1.8*lw))
+    return shadow,under+over
 def peaks():
     # level rows of zigzags, straight across
     o=[]; sp,step=vary(88,42,165),vary(66,30,150); zig,slide=34,0
