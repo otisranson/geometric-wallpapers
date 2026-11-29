@@ -1,38 +1,14 @@
 #!/usr/bin/env python3
 """Animate a procedural wallpaper as ASCII art: live behind your windows on X11, or as a GIF."""
 import argparse, ctypes as C, math, os, random, signal, sys, time
-from PIL import Image, ImageChops, ImageDraw, ImageFont
+from PIL import Image, ImageChops
 sys.dont_write_bytecode=True
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.realpath(__file__)),'..','backgrounds'))
 import generate as gen
-FONT='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
-RAMP=" .,:;-=+*oxO#%@" # sparse to dense; the first is blank
-EDGES='|/-\\'
+from asciiart import EDGES, FONT, RAMP, cells, mask
 EFFECTS=('auto','wave','rain','shimmer','pulse')
 LEVELS=12
 WHITE=0 # how far the brightest level fades to white, 0 to 1
-def mask(g,cw,ch):
-    k=4; im=Image.new('L',(cw*k,ch*k),0)
-    if g!=' ': ImageDraw.Draw(im).text((cw*k/2,ch*k/2),g,fill=255,font=ImageFont.truetype(FONT,int(cw*k*1.6)),anchor='mm')
-    return im.resize((cw,ch),Image.LANCZOS)
-def cells(img,cw):
-    """Return cols, rows, per-cell colors, brightness (0-1) and edge direction (-1 for none)."""
-    ch=round(cw*1.7); cols,rows=-(-img.width//cw),-(-img.height//ch)
-    sm=img.convert('RGB').resize((cols,rows),Image.BOX); px=list(sm.getdata()) if not hasattr(sm,'get_flattened_data') else list(sm.get_flattened_data())
-    raw=[.3*r+.59*g+.11*b for r,g,b in px]; o=sorted(raw); lo,hi=o[len(o)//50],o[min(len(o)-1,int(len(o)*.985))]
-    lum=[max(0,min(1,(v-lo)/max(6,hi-lo)))**.8 for v in raw]
-    edge=[-1]*len(px)
-    for y in range(1,rows-1):
-        for x in range(1,cols-1):
-            i=y*cols+x; a,b,c=lum[i-cols-1:i-cols+2]; d,_,f=lum[i-1:i+2]; g,h,j=lum[i+cols-1:i+cols+2]
-            gx,gy=c+2*f+j-a-2*d-g,(g+2*h+j-a-2*b-c)/1.7
-            if math.hypot(gx,gy)>1.5: edge[i]=int((math.atan2(gy,gx)+math.pi/8)%math.pi/(math.pi/4))%4
-    # a vertical edge has a sideways gradient, so direction 0 is "|"; order matches EDGES
-    # lift dim colors so glyphs stay readable on the dark background
-    out=[]
-    for r,g,b in px:
-        m=max(r,g,b,1); f=max(1,190/m) if m<190 else 1; f=min(f,6); out.append((min(255,int(r*f)),min(255,int(g*f)),min(255,int(b*f))))
-    return cols,rows,ch,out,lum,edge
 def render(name,w,h,scale,seed,colors,wild):
     """Draw one pattern with the generator and return it as an image, plus the dark background color."""
     import gi
@@ -40,7 +16,7 @@ def render(name,w,h,scale,seed,colors,wild):
     from gi.repository import GdkPixbuf
     gen.W,gen.H=(w/scale,h/scale) if scale!=1 else (w,h); gen.SEED,gen.COLORS,gen.WILD,gen.ANGLE=seed,colors,None,None
     _,bg,f=next(p for p in gen.PATTERNS if p[0]==name)
-    if wild: gen.WILD=random.Random(f'{name}:{seed}'); gen.ANGLE=gen.WILD.uniform(0,2*math.pi)
+    if wild: gen.WILD=gen.wild_random(name); gen.ANGLE=gen.WILD.uniform(0,2*math.pi)
     svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {gen.W} {gen.H}"><rect width="{gen.W}" height="{gen.H}" fill="{bg}"/>{"".join(f())}</svg>'
     l=GdkPixbuf.PixbufLoader.new_with_type('svg'); l.write(svg.encode()); l.close(); pb=l.get_pixbuf(); m='RGBA' if pb.get_has_alpha() else 'RGB'
     img=Image.frombytes(m,(pb.get_width(),pb.get_height()),pb.get_pixels(),'raw',m,pb.get_rowstride()).convert('RGB')
@@ -215,7 +191,7 @@ def main():
     global WHITE
     a=argparse.ArgumentParser(description='Animate a procedural wallpaper as ASCII art, live behind your windows on X11, or save it as a GIF.',
         epilog='Live mode runs until you press Ctrl+C. It hides desktop icons, and closes itself if it is ever above a normal window.',allow_abbrev=False)
-    a.add_argument('-p','--pattern',choices=gen.NAMES,default='ubuntu-triangles'); a.add_argument('--effect',choices=EFFECTS,default='auto',help='auto uses rain for digital-rain and wave for the rest')
+    a.add_argument('-p','--pattern',choices=gen.NAMES,default='linux-triangles'); a.add_argument('--effect',choices=EFFECTS,default='auto',help='auto uses rain for digital-rain and wave for the rest')
     a.add_argument('--cell',type=num(6,64,int),default=10,help='character cell width in pixels; the font is about 1.6 times this (default: 10)')
     a.add_argument('--white',type=num(0,1,float),default=0,metavar='N',help='fade the highlights to white, 0 (off, the default) to 1')
     a.add_argument('--colors',type=gen.colors_arg,metavar='LIST',help="hex colors, such as '#e0559a,#8e4585'")

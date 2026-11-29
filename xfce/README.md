@@ -1,6 +1,6 @@
 # Animated ASCII wallpaper
 
-![Screen recording of the animated ASCII ubuntu-triangles wallpaper on an XFCE desktop](animation.gif)
+![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](animation.gif)
 
 Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
 
@@ -52,7 +52,7 @@ To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Erro
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Which of the nine patterns (default: `ubuntu-triangles`) |
+| `-p`, `--pattern NAME` | Which of the nine patterns (default: `linux-triangles`) |
 | `--effect NAME` | `rain`, `wave`, `shimmer`, `pulse`, or `auto` (the default) |
 | `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 10) |
 | `--white N` | Fade the highlights to white, 0 (off) to 1 |
@@ -100,7 +100,7 @@ For XFCE's own screensaver (`xfce4-screensaver`). These show a **still** wallpap
 ```sh
 # the idle screen: a slideshow of every image in one folder
 mkdir -p ~/.local/share/backgrounds/lockscreen
-cp backgrounds/07-ubuntu-triangles.png ~/.local/share/backgrounds/lockscreen/
+cp backgrounds/07-linux-triangles.png ~/.local/share/backgrounds/lockscreen/
 xfconf-query -c xfce4-screensaver -n -p /saver/mode -t int -s 2
 xfconf-query -c xfce4-screensaver -n -p /saver/themes/list -a -t string -s screensavers-xfce-personal-slideshow
 xfconf-query -c xfce4-screensaver -n -p /screensavers/xfce-personal-slideshow/arguments -t string -s "--location=$HOME/.local/share/backgrounds/lockscreen"

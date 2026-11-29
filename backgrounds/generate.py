@@ -7,6 +7,7 @@ def seed(default): random.seed(default if SEED is None else SEED)
 WILD=None              # separate random stream for --wild, so plain seeds never change
 ANGLE=None             # color gradient direction, set by --wild
 SHAPE=None             # what the patterns are built from, set by --shape (with --wild)
+def wild_random(name): return random.Random(f"{'ubuntu-triangles' if name=='linux-triangles' else name}:{SEED}") # its old name, so --wild seeds still draw the same pictures
 def vary(default,lo,hi): return default if WILD is None else WILD.uniform(lo,hi)
 def cols(*default): return COLORS or list(default)
 def mix(a,b,t):
@@ -358,7 +359,7 @@ def rain_columns():
     return o
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
-('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('ubuntu-triangles','#1a0f19',tri),
+('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
 ('digital-rain','#020806',rain),('circuit-traces','#08130f',traces)]
 NAMES=[p[0] for p in PATTERNS]
 def size_arg(v):
@@ -388,6 +389,7 @@ def main():
     a.add_argument('--shape',choices=list(SHAPES),metavar='SHAPE',help='with --wild: build the patterns from this shape instead of their own. Shapes: '+', '.join(SHAPES))
     a.add_argument('--scale',type=scale_arg,metavar='N',help='shape size multiplier (default: 1)')
     a.add_argument('--colors',type=colors_arg,metavar='LIST',help="one or more hex colors, such as '#0f2027,#2c5364,#39ff88'; the dark background usually stays")
+    a.add_argument('--ascii',action='store_true',help='draw the picture out of text characters, as a still PNG with -ascii in its filename; works with the other options (needs Pillow and DejaVu Sans Mono). For an animated version see the xfce folder')
     a.add_argument('-o','--out',metavar='DIR',help='output folder (default: ./generated when any option is used)')
     a.add_argument('-f','--force',action='store_true',help='overwrite existing files')
     a.add_argument('-l','--list',action='store_true',help='list the patterns and exit')
@@ -405,21 +407,30 @@ def main():
     if scale!=1: W,H=w/scale,h/scale
     else: W,H=w,h
     if W*H>16384*8192: a.error('that is too many shapes to draw; use a smaller --size or a larger --scale')
-    tag=f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+('-wild' if v.wild else '')+(f'-{v.shape}' if v.shape else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')
+    tag=f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+('-wild' if v.wild else '')+(f'-{v.shape}' if v.shape else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+('-ascii' if v.ascii else '')
     jobs=[]
     for k,(name,bg,f) in enumerate(PATTERNS,1):
         if name in names: jobs.append((k,name,bg,f,os.path.join(out,f'{k:02d}-{name}.png' if stock else f'{name}{tag}.png')))
     old=[p for *_,p in jobs if os.path.exists(p)]
     if old and not stock and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
+    if v.ascii:
+        try: import asciiart; from PIL import Image
+        except ImportError as e: a.error(f'--ascii needs Pillow ({e})')
+        if not os.path.exists(asciiart.FONT): a.error(f'missing font {asciiart.FONT} (install DejaVu Sans Mono)')
     import gi
     gi.require_version("GdkPixbuf","2.0")
     from gi.repository import GdkPixbuf
     os.makedirs(out,exist_ok=True); tiles=[]
     for k,name,bg,f,p in jobs:
-        if v.wild: WILD=random.Random(f'{name}:{SEED}'); ANGLE=WILD.uniform(0,2*math.pi)
+        if v.wild: WILD=wild_random(name); ANGLE=WILD.uniform(0,2*math.pi)
         svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="{bg}"/>{"".join(f())}</svg>'
         l=GdkPixbuf.PixbufLoader.new_with_type('svg'); l.write(svg.encode()); l.close()
-        l.get_pixbuf().savev(p,'png',[],[]); tiles.append((f'{k} {name}',p)); print(p)
+        pb=l.get_pixbuf()
+        if v.ascii:
+            m='RGBA' if pb.get_has_alpha() else 'RGB'; img=Image.frombytes(m,(pb.get_width(),pb.get_height()),pb.get_pixels(),'raw',m,pb.get_rowstride()).convert('RGB')
+            asciiart.still(img,mix('#000000',COLORS[len(COLORS)//2],.1) if COLORS else mix('#000000',bg,.75)).save(p)
+        else: pb.savev(p,'png',[],[])
+        tiles.append((f'{k} {name}',p)); print(p)
     if stock:
         from PIL import Image, ImageDraw, ImageFont
         sheet=Image.new('RGB',(1640,(len(tiles)+1)//2*424),'#0a0614'); d=ImageDraw.Draw(sheet); font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',20)

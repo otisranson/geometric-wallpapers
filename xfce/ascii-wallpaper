@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the animated ASCII wallpaper. Usage: ascii-wallpaper [start [animate.py options] | stop | status]
 APP="$(dirname "$(readlink -f "$0")")/animate.py"
-DEFAULTS=(-p ubuntu-triangles --seed 7 --cell 7 --white .95)
+DEFAULTS=(-p linux-triangles --seed 7 --cell 7 --white .95)
 RUN="${XDG_RUNTIME_DIR:-/tmp}"; LOCK="$RUN/ascii-wallpaper.lock"; PIDF="$RUN/ascii-wallpaper.pid"
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/ascii-wallpaper.log"
 alive() { [ -f "$PIDF" ] && { tr '\0' ' ' <"/proc/$(cat "$PIDF")/cmdline"; } 2>/dev/null | grep -q ascii-wallpaper; }
