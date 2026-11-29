@@ -517,6 +517,7 @@ class Scene:
                 x, y = self.project((s.x, s.y, 0)); m = s.r * 3 + s.height
                 if not (-m < x < t.w + m and -m < y < t.h + m): continue
             pose = t.pose(s, time)
+            if s.move: pose.light *= 1 + .3 * s.move * math.sin(4 * math.pi * time / LOOP)
             if t.share: pose.lift = 0        # nothing may move out of its cell
             for kind, pts, *rest in item.shapes(pose):
                 q = [self.project(p) for p in pts]
@@ -633,13 +634,15 @@ def build(a,v,names,out):
             if p not in ASSETS and l!=['own']: a.error(f'--layer: no asset "{p}" (there are: own, {", ".join(ASSETS)})')
     if layers and any('=' not in x or x.startswith('main=') for x in v.asset): a.error('--layer names the parts itself; with it, use --asset only to swap another role, such as via=star')
     def scene(n):
-        t=TEMPLATES[n](tw,th,v.seed,v.colors)
+        own=v.cymatics is not None and n=='cymatics' # that template already is a sound, so the number picks which
+        t=TEMPLATES[n](tw,th,v.cymatics if own else v.seed,v.colors)
         if v.proportional:
             t.proportional(); print(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each',file=sys.stderr)
         if layers: t.layers(len(layers))
+        if v.cymatics is not None and not own: t.vibrate(v.cymatics)
         return Scene(t,swaps[n],layers)
     if v.terminal: return play(scene(names[0]))
-    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.'+kind
+    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+(f'-cymatics{v.cymatics}' if v.cymatics is not None else '')+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.'+kind
     jobs=[(n,os.path.join(out,n+tag)) for n in names]
     old=[p for _,p in jobs if os.path.exists(p)]
     if old and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
@@ -690,6 +693,7 @@ def main():
     b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
     b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
     b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Back layers are smaller, dimmer and out of focus")
+    b.add_argument('--cymatics',type=int,nargs='?',const=5,metavar='SOUND',help='build from parts and make the pattern vibrate: parts on the still lines of a standing wave light up and rise. SOUND is a whole number that picks the wave (default: 5), separate from --seed')
     b.add_argument('--proportional',action='store_true',help='build from parts, dividing the picture into x equal shares: every part gets exactly 1/x, and together they add up to 1')
     b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
     m=b.add_mutually_exclusive_group()
@@ -710,7 +714,7 @@ def main():
     stock=len(sys.argv)==1
     here=os.path.dirname(os.path.realpath(__file__))
     out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
-    if v.asset or v.model or v.proportional or v.layer or v.ascii or v.gif or v.terminal or v.time:
+    if v.asset or v.model or v.cymatics is not None or v.proportional or v.layer or v.ascii or v.gif or v.terminal or v.time:
         if v.wild: a.error('--wild and --shape do not work when building from parts yet')
         if v.terminal and len(names)!=1: a.error('--terminal plays one pattern; choose it with -p')
         return build(a,v,names,out)

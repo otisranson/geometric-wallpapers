@@ -26,6 +26,54 @@ class Template:
     share = 0                                # with --proportional: x, where every part is 1/x of the picture
 
     def layout(self): raise NotImplementedError
+    # ---- a standing wave, for --cymatics ----
+    def vibrate(self, n):
+        """Lay a sound over the slots. Places on its still lines light up and rise; the rest dims, and swings when it moves."""
+        from .cymatics import sound
+        sizes = sorted(min(max(s.r, 12), 90) for s in self.slots if s.role not in ('ground', 'tile'))
+        if not sizes: return
+        waves, cx, cy = sound(random.Random(n), self.w, self.h), self.w / 2, self.h / 2
+        # coarse parts cannot show a fine figure, so slow the wave down until it spans several of them
+        slow = min(1, TAU / (sizes[len(sizes) // 2] * 10) / max(math.hypot(a, b) for _, a, b in waves))
+        waves, top = [(s, a * slow, b * slow) for s, a, b in waves], sum(abs(s) for s, *_ in waves)
+        bright, far = sorted(self.stops, key=sum)[-3:][::-1], math.hypot(cx, cy)
+        out = []
+        for slot in self.slots:
+            if slot.role in ('ground', 'tile'): out.append(slot); continue
+            for s in self.pieces(slot, 44):
+                f = gx = gy = 0
+                for k, a, b in waves:
+                    v = a * (s.x - cx) + b * (s.y - cy)
+                    f += k * math.cos(v); m = k * math.sin(v); gx -= a * m; gy -= b * m
+                reach = min(max(s.r, 14), 90) * .95
+                still = math.exp(-(abs(f) / (math.hypot(gx, gy) + 1e-9) / reach) ** 2) if abs(f) < .5 * top else 0
+                still *= (1, .6, .4)[s.layer]
+                d = min(.9999, math.hypot(s.x - cx, s.y - cy) / far) * (len(bright) - 1)
+                hot = mix(mix(bright[int(d)], bright[min(int(d) + 1, len(bright) - 1)], d % 1), WHITE, .2)
+                s.color, s.move = mix(mix(self.ground, s.color, .6), hot, still * .85), min(1, abs(f) / top * 1.6)
+                s.glow, s.height = max(s.glow * .5, still), s.height * (.7 + .6 * still)
+                out.append(s)
+        self.slots = out
+
+    @staticmethod
+    def pieces(slot, size):
+        """The slot by itself, or cut into short lengths if it is a long path."""
+        p = slot.path
+        total = sum(math.dist(a, b) for a, b in zip(p, p[1:])) if p else 0
+        n = max(1, round(total / size))
+        if n == 1: return [copy.copy(slot)]
+        cuts, runs, run = [total * k / n for k in range(1, n)], [[p[0]]], 0
+        for a, b in zip(p, p[1:]):
+            d = math.dist(a, b)
+            while cuts and cuts[0] <= run + d and d:
+                f = (cuts.pop(0) - run) / d; c = (a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f)
+                runs[-1].append(c); runs.append([c])
+            runs[-1].append(b); run += d
+        out = []
+        for q in runs:
+            s = copy.copy(slot); s.path = q; s.x, s.y = ((q[0][k] + q[-1][k]) / 2 for k in (0, 1)); out.append(s)
+        return out
+
     # ---- equal shares, for --proportional ----
     def proportional(self):
         """Replace the slots with cells of exactly 1/x of the picture each, adding up to 1.

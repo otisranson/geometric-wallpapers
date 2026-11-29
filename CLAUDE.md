@@ -10,7 +10,7 @@ Procedural wallpapers. The design: a template gives a base background and a list
 - `animate.py`: turns a finished picture into ASCII art, a GIF or the live desktop. Independent of `generate.py`.
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
-- `examples.png`: the layers picture in the README.
+- `examples.png`, `examples-cymatics.png`: the layers and cymatics pictures in the README.
 - `old/`: earlier versions, kept for reference.
 - `xfce/`: the live desktop launcher and its README.
 
@@ -28,6 +28,7 @@ python3 generate.py -p iso-cubes --ascii                         # drawn with ch
 python3 generate.py -p linux-triangles --terminal                # play it; Ctrl+C stops
 python3 generate.py -p iso-cubes --layer hexagon --layer star --layer cube   # depth, back to front
 python3 generate.py -p iso-cubes --proportional                  # x equal shares that add up to 1
+python3 generate.py -p hex-grid --cymatics 8                     # any template, vibrating
 python3 generate.py --parts                                      # list parts and roles
 ```
 
@@ -37,7 +38,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 
 ## How it works
 
-- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal`, `--layer`, `--proportional` or `--time`.
+- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal`, `--layer`, `--cymatics`, `--proportional` or `--time`.
 - Plain commands must keep drawing the same pictures: the same pattern, seed and options always give the same wallpaper. Compare output before and after changing `generate.py`.
 - Template layouts follow the random stream of the flat patterns, so the order of random calls matters.
 - Plain pictures must work without Pillow, `assets/` or `templates/`. `load_parts()` imports those only when needed.
@@ -47,6 +48,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - An asset with a `span` (the `circuit` part) is too big for one place: `spread()` in `generate.py` keeps the most colorful places that have room and drops the rest, except with `--proportional`. A gate slot with `data='board'` (the `circuit` template) keeps the dark body; elsewhere gates are as bright as other parts.
 - `spirals`: part k is turned k golden angles and is a constant factor farther out than part k-1. Two neighboring Fibonacci numbers (21 and 34) give two families of spirals, and `weave()` picks the growth at which they cross at 90 degrees, so the cells share corners all the way in. The flat version repeats the same math. `sunflower` is the earlier version, with parts closer to one size; it inherits `even()` and `pose()` from `Spirals`.
 - `cymatics`: `sound()` makes a standing wave, as a sum of cosines, for a square Chladni plate or a round water dish. Grains start on a shaken grid, take seven Newton steps to the nearest still line (where the wave is 0), and are dropped if too close to another. With layers, only the deepest keeps the `plate` hexagons. The flat version repeats the same math, in the same random order.
+- `--cymatics [SOUND]`: `Template.vibrate(n)` lays the wave from `sound()` over the finished slots (after `--layer`), recolors them by their distance to a still line, and sets `slot.move`, which swings their light over time. Long paths are cut into pieces so one wire can change along its length. With `-p cymatics` the number is used as the seed instead.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
@@ -54,6 +56,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--wild` and `--shape` do not work when building from parts.
 - Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
 - Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
+- `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
 - `cymatics` is the slowest in the terminal (about 0.5 frames a second at 140x44), because it has over 5,000 parts. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
 - `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.

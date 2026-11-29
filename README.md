@@ -18,7 +18,8 @@
 - [Templates](#templates)
 - [Use the ready-made pictures](#use-them)
 - [Generate your own](#generate-your-own)
-- [Build from parts](#build-from-parts)
+- [Build from parts](#build-from-parts): [layers](#layers), [cymatics](#cymatics), [proportional](#proportional), [moving and text](#moving-and-in-text), [all the options](#options-for-parts)
+- [Recipes](#recipes)
 - [Turn a picture into text](#turn-it-into-text)
 - [What's inside](#whats-inside)
 - [License](#license)
@@ -229,6 +230,31 @@ A layer can be one part, a mix such as `circle,square`, or `own` for the templat
 
 The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers.
 
+### Cymatics
+
+![Templates vibrating with --cymatics](examples-cymatics.png)
+
+In cymatics, sound makes a surface vibrate, and sand on it collects along the lines that stay still. There are two ways to use it.
+
+**The `cymatics` template** simulates that. Grains slide until they reach a still line, and each seed is a different sound:
+
+```sh
+python3 generate.py -p cymatics                    # the standard one, a round dish of water
+python3 generate.py -p cymatics --seed 8           # a square metal plate
+python3 generate.py -p cymatics --seed 8 -a cube   # cubes for sand
+```
+
+**The `--cymatics` option** makes any template vibrate. Parts on the still lines light up and rise, the rest dims, and in a GIF it pulses:
+
+```sh
+python3 generate.py -p hex-grid --cymatics                 # the standard sound
+python3 generate.py -p linux-triangles --cymatics 8        # another sound
+python3 generate.py -p iso-cubes --cymatics 2 --layer hexagon --layer cube
+python3 generate.py -p hex-grid --cymatics 8 --proportional --gif
+```
+
+The number picks the sound and nothing else: `--seed` still picks the picture. With `-p cymatics` it does the same as the seed. Templates with big parts get slower waves, so their parts can show the figure.
+
 ### Proportional
 
 ```sh
@@ -278,6 +304,7 @@ python3 generate.py -p iso-cubes --terminal
 | `-a`, `--asset PART` | Build from this part: `NAME`, a mix `NAME,NAME`, or `ROLE=NAME` to swap one role. Repeat it for several roles |
 | `--layer PART` | Add a layer built from this part, back to front, up to three. With it, `--asset` only swaps other roles |
 | `--model` | Build from the template's own parts |
+| `--cymatics [SOUND]` | Make the template vibrate. `SOUND` is a whole number that picks the wave (default: 5). |
 | `--proportional` | Divide the picture into x equal shares: 1/x each, adding up to 1 |
 | `--ascii` | Draw with text characters |
 | `--gif` | Save the 8-second loop (default size: 960x450) |
@@ -287,13 +314,24 @@ python3 generate.py -p iso-cubes --terminal
 
 These work with `--seed`, `--random`, `--colors`, `--size`, `--scale`, `--out` and `--force`, but not yet with `--wild` or `--shape`. The size of the shapes follows the picture, so a 4K wallpaper shows the same amount as a small one; use `--scale` to change that.
 
+Any of these builds from parts, so `--model` is only needed by itself. They can be combined, except `--gif` with `--terminal`.
+
+### Filenames
+
+A picture's name lists what made it, in this order: the template, `--asset`, size, seed, scale, colors, time, layers, cymatics, proportional and ascii. This is three layers of `iso-cubes` with sound 2:
+
+```
+iso-cubes-2508x1174-layer-hexagon-layer-star-layer-cube-cymatics2-model.png
+```
+
 ### Known limits
 
 Building from parts is new and still being worked on:
 
 - The `circuit` part takes the room of several places, so it's spaced out. With `--proportional` it has to fit one share, so it's small: try `--scale 3`.
 - Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
-- `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
+- `cymatics`, `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
+- `--cymatics` shows best on `hex-grid`, `iso-cubes`, `linux-triangles`, `spirals` and `sunflower`. It's faint on `digital-rain` and `gruvbox-truchet`, and fine figures need small parts: try `--scale .5`.
 - With `--proportional`, `nord-peaks` looks flat with other parts, and `circuit-traces` is sparse.
 - Characters can't blur, so layers show less depth in text.
 
@@ -301,6 +339,27 @@ Building from parts is new and still being worked on:
 
 - **A part:** put a file in `assets/` with a class based on `Asset`, `Block` (a raised shape), `Run` (a path) or `Gate` from `assets/base.py`, and give it a `name`. It's found automatically. `assets/hexagon.py` is a short one to copy.
 - **A template:** put a file in `templates/` with a class based on `Template`, whose `layout()` yields the places. It also needs an entry in `PATTERNS` in `generate.py` before `-p` accepts its name, which today means a flat version too.
+
+## Recipes
+
+| I want | Command |
+|---|---|
+| A new wallpaper every time | `python3 generate.py -p cymatics --random` |
+| My screen's size | add `-s 3840x2160` |
+| Smaller and more shapes | add `--scale .5` |
+| My own colors | add `--colors '#0f2027,#2c5364,#39ff88'` |
+| Depth | `python3 generate.py -p lowpoly-neon --layer star --layer triangle` |
+| A different shape in a layout | `python3 generate.py -p spirals -a circle` |
+| A mix of shapes | `python3 generate.py -p hex-grid -a hexagon,cube,star` |
+| Little circuits | `python3 generate.py -p iso-cubes -a circuit` |
+| A vibrating pattern | `python3 generate.py -p sunflower --cymatics 3` |
+| Equal shares | `python3 generate.py -p linux-triangles --proportional` |
+| A looping GIF | `python3 generate.py -p spirals -a spiral --gif` |
+| Text art | `python3 generate.py -p linux-triangles --ascii` |
+| A show in the terminal | `python3 generate.py -p iso-cubes --cymatics --terminal` |
+| A whole new layout | `python3 generate.py -p spirals --wild` |
+| All the templates at once | leave out `-p` |
+| What's available | `--list` for templates, `--parts` for parts and roles, `--help` for everything |
 
 ## Turn it into text
 
@@ -375,4 +434,4 @@ Original patterns generated by the included scripts, which were made with Claude
 - **Scripts** (`generate.py`, `animate.py` and everything in `assets/`, `templates/`, `old/` and `xfce/`): [MIT](LICENSE)
 - **Wallpapers and contact sheet** (the PNGs in `backgrounds/`): [CC0 1.0](backgrounds/LICENSE-CC0.txt), free to use for anything, no credit needed
 
-`screenshot.png` and `examples.png` are just for illustration. The desktop icons in the screenshot belong to their own projects and aren't covered by CC0.
+`screenshot.png`, `examples.png` and `examples-cymatics.png` are just for illustration. The desktop icons in the screenshot belong to their own projects and aren't covered by CC0.
