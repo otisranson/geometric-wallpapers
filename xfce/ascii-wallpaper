@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Run the animated ASCII wallpaper. Usage: ascii-wallpaper [start [animate.py options] | stop | status]
+# Run the animated ASCII wallpaper. Usage: ascii-wallpaper [start [PICTURE] [animate.py options] | stop | status]
 APP="$(dirname "$(readlink -f "$0")")/animate.py"
-DEFAULTS=(-p linux-triangles --seed 7 --cell 7 --white .95)
+DEFAULTS=("${APP%/xfce/animate.py}/backgrounds/07-linux-triangles.png" --cell 7 --white .95)
 RUN="${XDG_RUNTIME_DIR:-/tmp}"; LOCK="$RUN/ascii-wallpaper.lock"; PIDF="$RUN/ascii-wallpaper.pid"
 LOG="${XDG_STATE_HOME:-$HOME/.local/state}/ascii-wallpaper.log"
 alive() { [ -f "$PIDF" ] && { tr '\0' ' ' <"/proc/$(cat "$PIDF")/cmdline"; } 2>/dev/null | grep -q ascii-wallpaper; }
@@ -10,7 +10,7 @@ case "$cmd" in
 stop)   if alive; then kill "$(cat "$PIDF")"; echo stopped; else echo "not running"; fi; exit 0 ;;
 status) if alive; then echo running; else echo "not running"; fi; exit 0 ;;
 start)  ;;
-*)      echo "usage: ascii-wallpaper [start [animate.py options] | stop | status]"; exit 2 ;;
+*)      echo "usage: ascii-wallpaper [start [PICTURE] [animate.py options] | stop | status]"; exit 2 ;;
 esac
 for c in python3 flock xprop xwininfo; do command -v "$c" >/dev/null || { echo "missing: $c"; exit 1; }; done
 [ $# -gt 0 ] && ARGS=("$@") || ARGS=("${DEFAULTS[@]}")
@@ -21,7 +21,7 @@ trap '[ -n "$child" ] && kill "$child" 2>/dev/null && wait "$child"; exit 0' TER
 for _ in $(seq 60); do xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q '#' && xwininfo -name Desktop >/dev/null 2>&1 && break; sleep 1; done
 sleep 2; resizes=0; since=$SECONDS
 while :; do
-    python3 -u "$APP" "${ARGS[@]}" >"$LOG" 2>&1 9>&- & child=$!
+    python3 -u "$APP" "${ARGS[@]}" --live >"$LOG" 2>&1 9>&- & child=$!
     wait "$child"; rc=$?; child=
     if [ "$rc" != 3 ]; then [ "$rc" = 0 ] || cat "$LOG"; exit "$rc"; fi   # only a screen resize restarts it; a safety stop does not
     [ $((SECONDS-since)) -gt 60 ] && { resizes=0; since=$SECONDS; }

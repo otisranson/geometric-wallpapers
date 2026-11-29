@@ -1,26 +1,25 @@
 #!/usr/bin/env python3
-"""Animate a procedural wallpaper as ASCII art: live behind your windows on X11, or as a GIF."""
-import argparse, ctypes as C, math, os, random, signal, sys, time
+"""Animate a picture made by generate.py as ASCII art: save a GIF, or run it live behind your windows on X11."""
+import argparse, ctypes as C, glob, math, os, random, re, signal, sys, time
 from PIL import Image, ImageChops
 sys.dont_write_bytecode=True
 sys.path.insert(0,os.path.join(os.path.dirname(os.path.realpath(__file__)),'..','backgrounds'))
-import generate as gen
 from asciiart import EDGES, FONT, RAMP, cells, mask
 EFFECTS=('auto','wave','rain','shimmer','pulse')
 LEVELS=12
 WHITE=0 # how far the brightest level fades to white, 0 to 1
-def render(name,w,h,scale,seed,colors,wild):
-    """Draw one pattern with the generator and return it as an image, plus the dark background color."""
-    import gi
-    gi.require_version("GdkPixbuf","2.0")
-    from gi.repository import GdkPixbuf
-    gen.W,gen.H=(w/scale,h/scale) if scale!=1 else (w,h); gen.SEED,gen.COLORS,gen.WILD,gen.ANGLE=seed,colors,None,None
-    _,bg,f=next(p for p in gen.PATTERNS if p[0]==name)
-    if wild: gen.WILD=gen.wild_random(name); gen.ANGLE=gen.WILD.uniform(0,2*math.pi)
-    svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {gen.W} {gen.H}"><rect width="{gen.W}" height="{gen.H}" fill="{bg}"/>{"".join(f())}</svg>'
-    l=GdkPixbuf.PixbufLoader.new_with_type('svg'); l.write(svg.encode()); l.close(); pb=l.get_pixbuf(); m='RGBA' if pb.get_has_alpha() else 'RGB'
-    img=Image.frombytes(m,(pb.get_width(),pb.get_height()),pb.get_pixels(),'raw',m,pb.get_rowstride()).convert('RGB')
-    return img,(gen.mix('#000000',colors[len(colors)//2],.1) if colors else gen.mix('#000000',bg,.75))
+def fit(img,w,h):
+    """Scale and crop a picture to fill w by h."""
+    k=max(w/img.width,h/img.height)
+    if (img.width,img.height)==(w,h): return img
+    cw,ch=min(img.width,w/k),min(img.height,h/k); x,y=(img.width-cw)/2,(img.height-ch)/2
+    return img.resize((w,h),Image.LANCZOS,box=(x,y,x+cw,y+ch))
+def backdrop(img):
+    """A plain color a little darker than the darkest part of the picture."""
+    px=sorted(img.resize((64,64),Image.BOX).convert('RGB').getcolors(4096),key=lambda c:sum(c[1])); n=0
+    for k,c in px:
+        n+=k
+        if n>=64: return tuple(int(v*.75*min(1,60/max(*c,1))) for v in c)
 class Scene:
     """Works out, for any moment, which tile each cell shows. A tile is (glyph, color, level)."""
     def __init__(s,img,cw,effect,seed):
@@ -82,7 +81,7 @@ class Screen:
         s.E.XShapeCombineRectangles.argtypes=[V,L,I,I,I,V,I,I,I]
         s.handler=C.CFUNCTYPE(I,V,V)(lambda d,e:0); X.XSetErrorHandler(s.handler)
         s.d=X.XOpenDisplay(None)
-        if not s.d: sys.exit('animate.py: no X11 display found (try --gif instead)')
+        if not s.d: sys.exit('animate.py: no X11 display found (leave out --live to save a GIF)')
         s.root=X.XDefaultRootWindow(s.d); s.w,s.h=X.XDisplayWidth(s.d,0),X.XDisplayHeight(s.d,0); s.depth=X.XDefaultDepth(s.d,0); s.vis=X.XDefaultVisual(s.d,0)
         if s.depth!=24: sys.exit('animate.py: needs a 24-bit X11 display')
     def pixmap(s,im):
@@ -151,7 +150,7 @@ class Screen:
 def live(scr,sc,back,fps,seconds):
     """One draw request per frame, so a busy X server does not slow it down."""
     im=scr.shm()
-    if im is None: sys.exit('animate.py: live mode needs the X11 shared memory extension on a local display (try --gif instead)')
+    if im is None: sys.exit('animate.py: live mode needs the X11 shared memory extension on a local display (leave out --live to save a GIF)')
     bg=back.getpixel((0,0)); cw,ch=sc.cw,sc.ch; cache={}; px=im.im
     def tile(k):
         t=Image.new('RGB',(cw,ch),bg)
@@ -187,29 +186,44 @@ def num(lo,hi,kind):
         if n is None or not lo<=n<=hi: raise argparse.ArgumentTypeError(f'must be from {lo} to {hi}')
         return n
     return f
+def size_arg(v):
+    m=re.fullmatch(r'(\d+)[xX](\d+)',v)
+    if not m or not all(64<=int(n)<=4096 for n in m.groups()): raise argparse.ArgumentTypeError('use WIDTHxHEIGHT, such as 960x540, from 64 to 4096 per side')
+    return int(m[1]),int(m[2])
 def main():
     global WHITE
-    a=argparse.ArgumentParser(description='Animate a procedural wallpaper as ASCII art, live behind your windows on X11, or save it as a GIF.',
-        epilog='Live mode runs until you press Ctrl+C. It hides desktop icons, and closes itself if it is ever above a normal window.',allow_abbrev=False)
-    a.add_argument('-p','--pattern',choices=gen.NAMES,default='linux-triangles'); a.add_argument('--effect',choices=EFFECTS,default='auto',help='auto uses rain for digital-rain and wave for the rest')
-    a.add_argument('--cell',type=num(6,64,int),default=10,help='character cell width in pixels; the font is about 1.6 times this (default: 10)')
+    a=argparse.ArgumentParser(usage='animate.py [PICTURE] [options]',description='Animate a picture made by generate.py as ASCII art. Saves a GIF in ./generated.',
+        epilog='Make the picture first, such as: generate.py -p linux-triangles --seed 42. Live mode runs until you press Ctrl+C. It hides desktop icons, and closes itself if it is ever above a normal window.',allow_abbrev=False)
+    a.add_argument('picture',nargs='?',metavar='PICTURE',help='the picture to animate (default: the newest one in ./generated)')
+    a.add_argument('--effect',choices=EFFECTS,default='auto',help='how it moves; auto uses rain for digital-rain pictures and wave for the rest')
+    a.add_argument('--cell',type=num(6,64,int),metavar='N',help='character cell width in pixels; the font is about 1.6 times this (default: 7 for a GIF, 10 when live)')
     a.add_argument('--white',type=num(0,1,float),default=0,metavar='N',help='fade the highlights to white, 0 (off, the default) to 1')
-    a.add_argument('--colors',type=gen.colors_arg,metavar='LIST',help="hex colors, such as '#e0559a,#8e4585'")
-    g=a.add_mutually_exclusive_group(); g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of the pattern to animate, and how its characters move. Nearby numbers are unrelated; add --wild to change the layout too. Without --seed, --random or --wild, draws the standard version. Reuse a seed with the same options to get the same animation again. Cannot be combined with --random'); g.add_argument('-r','--random',action='store_true',help='pick a new seed and print it')
-    a.add_argument('-w','--wild',action='store_true',help='randomize the layout too'); a.add_argument('--scale',type=gen.scale_arg,default=1,help='shape size multiplier')
-    a.add_argument('--fps',type=num(1,60,float),default=10); a.add_argument('--seconds',type=num(1,86400,float),help='stop after this long (GIF default: 4)')
-    a.add_argument('--gif',metavar='FILE',help='save a GIF instead of running live'); a.add_argument('-s','--size',type=gen.size_arg,help='GIF size (default: 960x540)'); a.add_argument('-f','--force',action='store_true',help='overwrite the GIF')
+    a.add_argument('--fps',type=num(1,60,float),default=10,metavar='N',help='frames per second (default: 10)'); a.add_argument('--seconds',type=num(1,86400,float),metavar='N',help='how long it lasts (default: 4 for a GIF, until Ctrl+C when live)')
+    a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='GIF size (default: 1280 wide, in the shape of the picture)')
+    a.add_argument('-o','--out',metavar='DIR',help='folder for the GIF (default: ./generated)'); a.add_argument('-f','--force',action='store_true',help='overwrite an existing GIF')
+    a.add_argument('--live',action='store_true',help='run it on the desktop behind your windows instead of saving a GIF')
     v=a.parse_args(); WHITE=v.white
     if not os.path.exists(FONT): a.error(f'missing font {FONT} (install DejaVu Sans Mono)')
-    if v.random or (v.wild and v.seed is None): v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}',flush=True)
-    if v.gif and os.path.exists(v.gif) and not v.force: a.error(f'{v.gif} already exists (use --force to overwrite)')
-    if v.size and not v.gif: a.error('--size only applies to --gif')
-    if v.gif and (v.seconds or 4)*v.fps>600: a.error('a GIF can have at most 600 frames')
-    scr=None if v.gif else Screen(); w,h=(v.size or (960,540)) if v.gif else (scr.w,scr.h)
-    img,bg=render(v.pattern,w,h,v.scale,v.seed,v.colors,v.wild); eff=v.effect if v.effect!='auto' else ('rain' if v.pattern=='digital-rain' else 'wave')
-    sc=Scene(img,v.cell,eff,v.seed or 0); back=Image.new('RGB',img.size,bg)
-    if not v.gif: live(scr,sc,back,v.fps,v.seconds); return
+    if v.live and (v.size or v.out or v.force): a.error('--size, --out and --force are for GIFs, not --live')
+    if not v.live and (v.seconds or 4)*v.fps>600: a.error('a GIF can have at most 600 frames')
+    if not v.picture:
+        new=[p for p in glob.glob(os.path.join('generated','*.png')) if not p.endswith('-ascii.png')]
+        if not new: a.error('no pictures in ./generated yet; make one with generate.py first, or name a picture')
+        v.picture=max(new,key=os.path.getmtime); print(f'picture: {v.picture}',flush=True)
+    try: img=Image.open(v.picture).convert('RGB')
+    except (OSError,Image.DecompressionBombError) as e: a.error(f'cannot open {v.picture}: {e}')
+    name=os.path.splitext(os.path.basename(v.picture))[0]
+    if name.endswith('-ascii'): a.error('that picture is already made of characters; use the one made without --ascii')
+    eff=v.effect if v.effect!='auto' else ('rain' if 'digital-rain' in name else 'wave')
+    if not v.live:
+        k=1280/img.width; w,h=v.size or (1280,max(64,min(4096,round(img.height*k)))); p=os.path.join(os.path.expanduser(v.out or 'generated'),f'{name}-animated'+(f'-{eff}' if v.effect!='auto' else '')+'.gif')
+        if os.path.exists(p) and not v.force: a.error(f'{p} already exists (use --force to overwrite)')
+    scr=Screen() if v.live else None
+    if scr: w,h=scr.w,scr.h
+    img=fit(img,w,h); bg=backdrop(img)
+    sc=Scene(img,v.cell or (10 if scr else 7),eff,7); back=Image.new('RGB',img.size,bg)
+    if scr: live(scr,sc,back,v.fps,v.seconds); return
     cache={}; fr=[frame(sc,back,k/v.fps,cache) for k in range(max(2,round((v.seconds or 4)*v.fps)))]
-    pal=fr[0].quantize(128); fr=[f.quantize(palette=pal,dither=0) for f in fr]
-    fr[0].save(v.gif,save_all=True,append_images=fr[1:],duration=round(1000/v.fps),loop=0); print(v.gif)
+    pal=fr[0].quantize(128); fr=[f.quantize(palette=pal,dither=0) for f in fr]; os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
+    fr[0].save(p,save_all=True,append_images=fr[1:],duration=round(1000/v.fps),loop=0); print(p)
 if __name__=='__main__': main()

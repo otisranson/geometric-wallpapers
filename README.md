@@ -1,6 +1,6 @@
 # Geometric Wallpapers
 
-**A procedural wallpaper generator for the Linux desktop.** Pick a template, give it a seed, and a Python script draws the wallpaper from scratch: as a crisp picture, as text characters, or as an ASCII animation running live on your desktop.
+**A procedural wallpaper generator for the Linux desktop.** Pick a template, give it a seed, and a Python script draws the wallpaper from scratch: as a crisp picture, as text characters, or as an ASCII animation you can save or run live on your desktop.
 
 [![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md#animated-ascii-wallpaper)
 
@@ -148,7 +148,14 @@ Filenames list only the first four colors, so keep a note of longer `--colors` l
 
 ## Animated ASCII wallpaper
 
-`xfce/animate.py` draws any template as moving text characters, live behind your windows on XFCE or saved as a GIF. Setup, options and a launcher are in the [`xfce` folder](xfce/README.md).
+Make a picture with `generate.py`, then bring it to life with `animate.py`. It saves a GIF next to the picture in `generated/`:
+
+```sh
+python3 backgrounds/generate.py -p linux-triangles --seed 42
+python3 xfce/animate.py
+```
+
+It can also run live behind your windows on XFCE. Setup, options and a launcher are in the [`xfce` folder](xfce/README.md).
 
 ## What's inside
 
