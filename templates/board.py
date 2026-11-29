@@ -32,6 +32,7 @@ class Board(Template):
 
     def layers(self, n):
         """The layout already has three; keep the nearest n."""
+        if self.share: return self.share_out(n) if n > 1 else None
         self.slots = [s for s in self.slots if s.layer < n]
 
     def wire(self, pts, c, w, lw, hot, layer, lift, role='wire'):

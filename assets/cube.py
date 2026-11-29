@@ -8,7 +8,7 @@ class Cube(Asset):
 
     def shapes(self, pose):
         s, c = self.slot, tuple(v * pose.light for v in self.slot.color)
-        p = [(x, y - pose.lift) for x, y in self.at(regular(6), .985)]
+        p = list(s.corners) if s.cell is not None and s.corners and len(s.corners) == 6 else [(x, y - pose.lift) for x, y in self.at(regular(6), .985)]
         mid = (s.x, s.y - pose.lift)
         for ks, to, t in self.FACES:
             q = [p[k] for k in ks] + [mid]

@@ -225,6 +225,34 @@ A layer can be one part, a mix such as `circle,square`, or `own` for the templat
 
 The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers.
 
+### Proportional
+
+```sh
+python3 generate.py -p linux-triangles --proportional
+python3 generate.py -p iso-cubes --proportional -a star,hexagon,cube
+python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer own
+```
+
+`--proportional` divides the picture into x equal shares. Each is exactly 1/x of the picture, and together they add up to 1. The command prints x for each template. Change it with `--scale`: bigger shapes mean fewer shares.
+
+- A shape cut off by one edge has its missing piece at the opposite edge, so the two make one whole share.
+- A part that can't fill its cell, such as a star, stands on a tile that does. The tile and the part together are the share.
+- With layers, each share goes to one layer, so all the layers together still add up to 1.
+- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon` and the circuits get new layouts.
+
+| Template | One share is |
+|---|---|
+| `linux-triangles`, `lowpoly-neon` | a triangle |
+| `iso-cubes` | a cube |
+| `hex-grid` | a hexagon |
+| `nord-peaks` | a row |
+| `gruvbox-truchet` | a square tile |
+| `digital-rain` | a glyph's cell, with faint glyphs between the streams |
+| `circuit` | a gate's cell; the wires run between cells |
+| `circuit-traces` | a cell with one trace |
+
+The shares are exact in the layout. A picture is made of whole pixels, so very small shares can differ slightly once drawn.
+
 ### Moving and in text
 
 ```sh
@@ -245,6 +273,7 @@ python3 generate.py -p iso-cubes --terminal
 | `-a`, `--asset PART` | Build from this part: `NAME`, a mix `NAME,NAME`, or `ROLE=NAME` to swap one role. Repeat it for several roles |
 | `--layer PART` | Add a layer built from this part, back to front, up to three. With it, `--asset` only swaps other roles |
 | `--model` | Build from the template's own parts |
+| `--proportional` | Divide the picture into x equal shares: 1/x each, adding up to 1 |
 | `--ascii` | Draw with text characters |
 | `--gif` | Save the 8-second loop (default size: 960x450) |
 | `--terminal` | Play one template in the terminal, in 24-bit color |
@@ -260,6 +289,7 @@ Building from parts is new and still being worked on:
 - Logic gates come out dark on some templates, and the `circuit` part is small. Try `--scale 4`.
 - Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
 - `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
+- With `--proportional`, `nord-peaks` looks flat with other parts, and `circuit-traces` is sparse.
 - Characters can't blur, so layers show less depth in text.
 
 ### Add your own

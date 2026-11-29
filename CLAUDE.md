@@ -27,6 +27,7 @@ python3 generate.py -p iso-cubes --gif                           # the 8-second 
 python3 generate.py -p iso-cubes --ascii                         # drawn with characters
 python3 generate.py -p linux-triangles --terminal                # play it; Ctrl+C stops
 python3 generate.py -p iso-cubes --layer hexagon --layer star --layer cube   # depth, back to front
+python3 generate.py -p iso-cubes --proportional                  # x equal shares that add up to 1
 python3 generate.py --parts                                      # list parts and roles
 ```
 
@@ -36,12 +37,13 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 
 ## How it works
 
-- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal`, `--layer` or `--time`.
+- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal`, `--layer`, `--proportional` or `--time`.
 - Plain commands must keep drawing the same pictures: the same pattern, seed and options always give the same wallpaper. Compare output before and after changing `generate.py`.
 - Template layouts follow the random stream of the flat patterns, so the order of random calls matters.
 - Plain pictures must work without Pillow, `assets/` or `templates/`. `load_parts()` imports those only when needed.
 - `--ascii` exists in both scripts and works differently: `generate.py` draws the model, `animate.py` converts a finished picture.
 - `--layer` (up to three, back to front) gives each depth layer its own part. `Template.layers(n)` makes the slots: smaller, hazier copies with their own seeds, and openings in templates that cover the canvas. `slot.layer` 0 is the front. The circuits keep their own three layers, and `nord-peaks` shares out its rows.
+- `--proportional` divides the picture into x equal shares, 1/x each, adding up to 1. Each template's `even()` yields slots with a `cell` id and exact `corners`; a cell cut by an edge has its other piece, same id, at the opposite edge. Lean, pitch and lift are off, so a part covers only its own cell. A part that does not fit the cell's shape stands on a tile that does (`fit()` in `generate.py`). With layers, each cell goes to exactly one layer (`share_out`), in equal numbers. In `nord-peaks` a share is a row, in `circuit` a gate's cell.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
@@ -57,6 +59,8 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--layer` with `--ascii`: no blur, so depth comes only from size and dimming.
 - `--layer` makes long file names.
 - `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
+- `--proportional` on `nord-peaks` with other parts looks flat, and on `circuit-traces` it is sparse.
+- `--proportional` is exact in the layout, but drawn shares round to whole pixels (up to 5.9% off for the tiny `digital-rain` cells at 1300x608). Seams are drawn under the faces to hide hairline cracks.
 - The `circuit` part is tiny and dim at normal scale (readable at about `--scale 4`), its wires vanish on `nord-peaks`, neighbors overlap a little, and it is slow (about 12 s for `linux-triangles` at 1300x608 with two layers).
 
 ## Working here

@@ -34,6 +34,7 @@ class Slot:
                  width=1.0, role='main', layer=0, glow=0.0, unit=None, data=None, spark=0.0):
         s.x, s.y, s.r, s.asset, s.color, s.turn, s.height = x, y, r, asset, color, turn, height
         s.corners, s.path, s.width, s.role, s.layer, s.glow = corners, path, width, role, layer, glow
+        s.cell = None                        # with --proportional: which equal share this is
         s.unit, s.data, s.spark = unit, data, spark      # unit: grid step, for gates. data: anything for the asset
 
 

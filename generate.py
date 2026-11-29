@@ -375,6 +375,7 @@ def load_parts():
     from templates.base import LOOP
     ASSETS,TEMPLATES=assets.catalog(),templates.catalog()
 TEXT_FONT='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
+def mix_to(a, b, t): return tuple(x + (y - x) * t for x, y in zip(a, b))
 def beads(slot, size):
     """A path, as a row of places for parts that are not paths themselves."""
     p, gap = slot.path, size * 2.1
@@ -390,6 +391,23 @@ def beads(slot, size):
             yield s
         run += d
 
+def fit(slot, cls):
+    """The slot, resized so this part stays inside the cell. None if the part fills the cell exactly."""
+    c, n = slot.corners, len(slot.corners)
+    if cls.name == 'slab' or getattr(cls, 'fills', False) and len(cls.outline) == n or cls.name == 'cube' and n == 6: return None
+    x, y = (sum(v) / n for v in zip(*c)); edges = []
+    for (ax, ay), (bx, by) in zip(c, c[1:] + c[:1]):
+        d = math.hypot(bx - ax, by - ay); nx, ny = (by - ay) / d, (ax - bx) / d
+        e = nx * (ax - x) + ny * (ay - y); edges.append((nx, ny, e) if e > 0 else (-nx, -ny, -e))
+    s = copy.copy(slot); s.x, s.y, s.corners = x, y, None
+    s.r = min(e for *_, e in edges) * (.7 if issubclass(cls, Run) else .96)
+    if getattr(cls, 'outline', None):
+        k, m = math.cos(s.turn), math.sin(s.turn)
+        out = [(a * k - b * m, a * m + b * k) for a, b in cls.outline]
+        s.r = .96 * min(e / max(nx * a + ny * b for a, b in out) for nx, ny, e in edges)
+    s.height = min(s.height, s.r * .5)
+    return s
+
 class Scene:
     """A template whose slots have been filled with assets."""
     def __init__(self, template, swaps, layers=None):
@@ -398,7 +416,11 @@ class Scene:
         for s in template.slots:
             names = layers[s.layer] if layers and s.role == main and layers[s.layer] != ['own'] else swaps.get(s.role) or [s.asset]
             cls = ASSETS[pick.choice(names)]
-            if s.path and not issubclass(cls, Run): self.items += [cls(b) for b in beads(s, max(s.width * 1.6, min(s.r, 9 * s.width) * .45))]
+            small = template.share and s.cell is not None and s.corners and fit(s, cls)
+            if small: # a part of another shape stands on a tile that is exactly the cell
+                back = copy.copy(s); back.role, back.color, back.height, back.glow = template.back_role, mix_to(s.color, template.ground, template.back_dim), 0, 0.0
+                self.items += [ASSETS['slab'](back), cls(small)]
+            elif s.path and not issubclass(cls, Run): self.items += [cls(b) for b in beads(s, max(s.width * 1.6, min(s.r, 9 * s.width) * .45))]
             else: self.items.append(cls(s))
         w, a = template.w, math.radians(template.pitch)
         self.c, self.s, self.dist = math.cos(a), math.sin(a), w * 1.5
@@ -418,7 +440,9 @@ class Scene:
             if not s.path and not s.corners:
                 x, y = self.project((s.x, s.y, 0)); m = s.r * 3 + s.height
                 if not (-m < x < t.w + m and -m < y < t.h + m): continue
-            for kind, pts, *rest in item.shapes(t.pose(s, time)):
+            pose = t.pose(s, time)
+            if t.share: pose.lift = 0        # nothing may move out of its cell
+            for kind, pts, *rest in item.shapes(pose):
                 q = [self.project(p) for p in pts]
                 if kind == 'face' and not rest[1] and area(q) <= 0: continue      # a side facing away
                 yield kind, q, *rest, s
@@ -430,27 +454,32 @@ def picture(sc, time, size, smooth=2):
     k, img = W / t.w, sc.t.paint((W, H))
     deepest = max((i.slot.layer for i in sc.items), default=0)
     for layer in sorted({i.slot.layer for i in sc.items}, reverse=True):
-        shapes = list(sc.shapes(time, layer))
+        everything = list(sc.shapes(time, layer))
         soft = t.blur[layer - 1] * H if layer and layer <= len(t.blur) else 0
-        if t.shadows and not layer or t.deep:          # what stands up casts a shadow, and what glows spills light
-            small = (W // 4, H // 4); f = k / 4
-            dark, glow = Image.new('L', small, 0), Image.new('RGB', small, 0)
-            dd, dg = ImageDraw.Draw(dark), ImageDraw.Draw(glow)
-            for sh in shapes:
-                s = sh[-1]; o = s.height * .7 + t.deep * t.SIZE[layer] * (layer < deepest)
-                if sh[0] == 'line':
-                    dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
-                    if s.glow and t.shadows: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
-                else:
-                    dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
-                    if s.glow and t.shadows: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
-            dark = dark.filter(ImageFilter.GaussianBlur(t.h * .004 * f)).resize((W, H)); glow = glow.filter(ImageFilter.GaussianBlur(t.h * .009 * f)).resize((W, H))
-            img.paste(BLACK, (0, 0), dark); img = ImageChops.screen(img, glow)
-        d = ImageDraw.Draw(img)
-        for kind, q, a, b, _ in shapes:
-            pts = [(x * k, y * k) for x, y in q]
-            if kind == 'face': d.polygon(pts, whole(a))
-            else: d.line(pts, whole(b), max(1, round(a * k)), joint='curve')
+        tiles = [x for x in everything if x[-1].role == 'tile']
+        for shapes in ([tiles, [x for x in everything if x[-1].role != 'tile']] if tiles else [everything]): # tiles lie under the rest
+            if t.shadows and not layer or t.deep:          # what stands up casts a shadow, and what glows spills light
+                small = (W // 4, H // 4); f = k / 4
+                dark, glow = Image.new('L', small, 0), Image.new('RGB', small, 0)
+                dd, dg = ImageDraw.Draw(dark), ImageDraw.Draw(glow)
+                for sh in shapes:
+                    s = sh[-1]; o = s.height * .7 + t.deep * t.SIZE[layer] * (layer < deepest)
+                    if sh[0] == 'line':
+                        dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
+                        if s.glow and t.shadows: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
+                    else:
+                        dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
+                        if s.glow and t.shadows: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
+                dark = dark.filter(ImageFilter.GaussianBlur(t.h * .004 * f)).resize((W, H)); glow = glow.filter(ImageFilter.GaussianBlur(t.h * .009 * f)).resize((W, H))
+                img.paste(BLACK, (0, 0), dark); img = ImageChops.screen(img, glow)
+            d = ImageDraw.Draw(img)
+            if t.share:                      # equal cells round to hairline cracks: color the seams first, then cover them
+                for kind, q, a, b, _ in shapes:
+                    if kind == 'face': d.line([(x * k, y * k) for x, y in q + q[:1]], whole(a), 3)
+            for kind, q, a, b, _ in shapes:
+                pts = [(x * k, y * k) for x, y in q]
+                if kind == 'face': d.polygon(pts, whole(a))
+                else: d.line(pts, whole(b), max(1, round(a * k)), joint='curve')
         if soft: img = Image.blend(img.filter(ImageFilter.GaussianBlur(soft)), Image.new('RGB', img.size, whole(t.ground)), .15)
     img = t.finish(img)
     return img.resize(size, Image.LANCZOS) if smooth > 1 else img
@@ -529,10 +558,12 @@ def build(a,v,names,out):
     if layers and any('=' not in x or x.startswith('main=') for x in v.asset): a.error('--layer names the parts itself; with it, use --asset only to swap another role, such as via=star')
     def scene(n):
         t=TEMPLATES[n](tw,th,v.seed,v.colors)
+        if v.proportional:
+            t.proportional(); print(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each',file=sys.stderr)
         if layers: t.layers(len(layers))
         return Scene(t,swaps[n],layers)
     if v.terminal: return play(scene(names[0]))
-    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+('-ascii' if v.ascii else '')+'-model.'+kind
+    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.'+kind
     jobs=[(n,os.path.join(out,n+tag)) for n in names]
     old=[p for _,p in jobs if os.path.exists(p)]
     if old and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
@@ -583,6 +614,7 @@ def main():
     b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
     b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
     b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Back layers are smaller, dimmer and out of focus")
+    b.add_argument('--proportional',action='store_true',help='build from parts, dividing the picture into x equal shares: every part gets exactly 1/x, and together they add up to 1')
     b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
     m=b.add_mutually_exclusive_group()
     m.add_argument('--gif',action='store_true',help='build from parts and save the 8-second loop (default size: 960x450)')
@@ -602,7 +634,7 @@ def main():
     stock=len(sys.argv)==1
     here=os.path.dirname(os.path.realpath(__file__))
     out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
-    if v.asset or v.model or v.layer or v.ascii or v.gif or v.terminal or v.time:
+    if v.asset or v.model or v.proportional or v.layer or v.ascii or v.gif or v.terminal or v.time:
         if v.wild: a.error('--wild and --shape do not work when building from parts yet')
         if v.terminal and len(names)!=1: a.error('--terminal plays one pattern; choose it with -p')
         return build(a,v,names,out)

@@ -10,22 +10,33 @@ class Circuit(Board):
         near, far, mid = self.gates(34, .3, 0), self.gates(34 * .46, .3 * .8, 2, 34 * .2), self.gates(34 * .68, .3 * .9, 1, 34 * .45)
         return far + mid + near
 
-    def gates(self, g, hotp, layer, shift=0):
+    def even(self):
+        """Equal cells, with one gate in each and the wires running between them."""
+        cols, rows = max(1, round(self.w / 340)), max(1, round(self.h / 204))
+        return self.gates(min(self.w / cols / 10, self.h / rows / 6), .3, 0, even=(cols, rows))
+
+    def gates(self, g, hotp, layer, shift=0, even=None):
         r, lw, lift, fog = self.rng, g / 34, 0 if layer else g * .3, FOG[layer]
         nx, ny, used, out, tops = int(self.w // g) + 1, int(self.h // g) + 1, set(), [], []
         hues = [mix(c, MASK, fog) for c in self.stops]
         trace, silk = mix(rgb('#2b6053'), MASK, fog * .8), mix(rgb('#7d9c91'), MASK, fog)
         X = lambda n: (n[0] * g + 8 - shift, n[1] * g + 8 - shift)
+        if even:
+            nx, ny = even[0] * 10, even[1] * 6
+            gx, gy = self.w / nx, self.h / ny
+            X = lambda n: ((n[0] + .5) * gx, (n[1] + .5) * gy)
+            spots = [(i * 10 + 2, j * 6 + 1) for i in range(even[0]) for j in range(even[1])]
         step = lambda n, d: (n[0] + DIRS[d][0], n[1] + DIRS[d][1])
         half = lambda a, b: (a[0] + b[0], a[1] + b[1], 'm')
         inside = lambda n: 0 <= n[0] < nx and 0 <= n[1] < ny
         def cable(pts, c, hot, role='wire'): out.append(self.wire(pts, c, 4.2 if not layer else 2.6, lw, hot, layer, lift, role))
 
         # where the gates go: seven nodes long and three wide, with their ports
-        nets, gates, inputs, spots = {}, [], [], [(x, y) for x in range(-2, nx) for y in range(-2, ny)]
+        nets, gates, inputs = {}, [], []
+        if not even: spots = [(x, y) for x in range(-2, nx) for y in range(-2, ny)]
         r.shuffle(spots)
         for x, y in spots:
-            d = r.choice([0, 0, 0, 4, 2, 6]); w, h = (7, 3) if d in (0, 4) else (3, 7)
+            d = r.choice([0, 0, 0, 4] if even else [0, 0, 0, 4, 2, 6]); w, h = (7, 3) if d in (0, 4) else (3, 7)
             if any((i, j) in used for i in range(x - 1, x + w + 1) for j in range(y - 1, y + h + 1)): continue
             (dx, dy), ox, oy = DIRS[d], x + (w - 1) / 2, y + (h - 1) / 2
             T = lambda a, b, dx=dx, dy=dy, ox=ox, oy=oy: (ox + a * dx - b * dy, oy + a * dy + b * dx)
@@ -86,4 +97,8 @@ class Circuit(Board):
             cable([X(T(.9, 0)), X(T(3, 0))], col, hot, 'leg')
             x, y = X(T(0, 0))
             tops.append(Slot(x, y, g * 1.35, kind + '-gate', col if hot else mix(trace, silk, .75), d * math.pi / 4, lift * 1.1, layer=layer, glow=float(hot), unit=g, role='main'))
+        if even:
+            mains = [s for s in tops if s.role == 'main']
+            for s in mains: s.cell = int(s.x // (gx * 10)), int(s.y // (gy * 6))
+            out = [self.tile(s.cell[0] * gx * 10, s.cell[1] * gy * 6, (s.cell[0] + 1) * gx * 10, (s.cell[1] + 1) * gy * 6, s.color, s.cell) for s in mains] + out
         return out + tops

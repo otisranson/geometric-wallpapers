@@ -7,6 +7,21 @@ class GruvboxTruchet(Template):
     solid = False
     palette = ['#83a598', '#8ec07c', '#fabd2f', '#fe8019', '#fb4934']
 
+    def even(self):
+        cols, rows, n = max(1, round(self.w / 88)), max(1, round(self.h / 88)), 13
+        w, h = self.w / cols, self.h / rows
+        for j in range(rows):
+            for i in range(cols):
+                x, y = i * w, j * h
+                color, flip = self.grad(x, y), self.rng.random() < .5
+                yield self.tile(x, y, x + w, y + h, color, (i, j))
+                for k in (.25, .5, .75):
+                    for cx, cy, sx, sy in ([(x, y, 1, 1), (x + w, y + h, -1, -1)] if flip else [(x + w, y, -1, 1), (x, y + h, 1, -1)]):
+                        if k == .75 and sy < 0: continue
+                        p = [(cx + sx * w * k * math.cos(v * math.pi / 24), cy + sy * h * k * math.sin(v * math.pi / 24)) for v in range(n)]
+                        yield self.put(Slot(x + w / 2, y + h / 2, w * .3, 'arc', mix(self.ground, color, .8 if k == .5 else .33), path=p,
+                                            width=7 if k == .5 else 3, role='main' if k == .5 else 'thin'), (i, j))
+
     def layout(self):
         s = 88
         for j in range(int(self.h // s) + 1):

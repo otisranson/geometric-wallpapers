@@ -22,7 +22,59 @@ class Template:
         self.ground = rgb(self.background)
         self.slots = list(self.layout())
 
+    back_role, back_dim = 'tile', .55        # the tile behind a part that does not fill its cell; tiles lie under everything
+    share = 0                                # with --proportional: x, where every part is 1/x of the picture
+
     def layout(self): raise NotImplementedError
+    # ---- equal shares, for --proportional ----
+    def proportional(self):
+        """Replace the slots with cells of exactly 1/x of the picture each, adding up to 1.
+        Nothing leans or tilts, so each part covers its own cell and no other."""
+        self.lean, self.pitch = 0, 0
+        self.slots = list(self.even())
+        self.share = len({s.cell for s in self.slots if s.cell is not None})
+
+    def even(self):
+        """Slots with a cell id and its corners. A cell cut by one edge has its other piece,
+        with the same id, at the opposite edge."""
+        raise NotImplementedError
+
+    @staticmethod
+    def put(slot, cell):
+        slot.cell = cell
+        return slot
+
+    def tile(self, x0, y0, x1, y1, color, cell):
+        """A plain cell, for templates whose parts run across it."""
+        return self.put(Slot((x0 + x1) / 2, (y0 + y1) / 2, 1, 'slab', mix(color, self.ground, .9), role='tile',
+                             corners=[(x0, y0), (x1, y0), (x1, y1), (x0, y1)]), cell)
+
+    def honeycomb(self, r):
+        """Whole columns and an even number of rows: (cell, x, y, corners)."""
+        cols, rows = max(1, round(self.w / (r * math.sqrt(3)))), 2 * max(1, round(self.h / (3 * r)))
+        dx, dy = self.w / cols, self.h / rows
+        for j in range(rows + 1):
+            for i in range(cols + 1 - j % 2):
+                x, y = (i + j % 2 / 2) * dx, j * dy
+                yield (i % cols, j % rows), x, y, [(x + a * dx / math.sqrt(3), y + b * dy / 1.5) for a, b in regular(6)]
+
+    def share_out(self, n):
+        """Depth for equal shares: each cell goes to one layer, the same number to each, so they still add up to 1."""
+        rng, waves = random.Random(f'share {self.key}'), []
+        for _ in range(7):
+            a, f = rng.uniform(0, TAU), TAU / self.h * rng.uniform(1.1, 2.4)
+            waves.append((math.cos(a) * f, math.sin(a) * f, rng.uniform(0, TAU)))
+        where = {}
+        for s in self.slots:
+            if s.cell is not None: where.setdefault(s.cell, (s.x, s.y))
+        order = sorted(where, key=lambda c: -sum(math.sin(a * where[c][0] + b * where[c][1] + p) for a, b, p in waves))
+        layer = {c: k * n // len(order) for k, c in enumerate(order)}
+        for s in self.slots:
+            s.layer = layer.get(s.cell, 0)
+            s.color = mix(s.color, self.ground, self.HAZE[s.layer])
+        self.slots.sort(key=lambda s: -s.layer)
+        self.deep, self.blur = self.h * .016, self.blur or (.0016, .0036)
+
     # ---- depth, for --layer ----
     SIZE, HAZE = (1, .72, .5), (0, .38, .62)  # per layer, near to far: scale, and how much fades into the ground
     KEEP = {2: (.55, 1), 3: (.45, .72, 1)}   # per layer: how much of a solid template is left
@@ -30,6 +82,7 @@ class Template:
     def layers(self, n):
         """Rebuild the slots as n layers. Back ones are smaller copies of the layout, with their own seeds."""
         if n == 1: return
+        if self.share: return self.share_out(n)
         out = []
         for k in reversed(range(n)):
             src, z, rng = self, self.SIZE[k], random.Random(f'layer {k}:{self.key}')

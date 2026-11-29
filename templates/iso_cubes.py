@@ -20,6 +20,15 @@ class IsoCubes(Template):
                 color = mix(mix(self.DARK[int(t)], self.DARK[int(t) + 1], t % 1), acc, .75 if lit else .06 * h)
                 yield Slot(x, y, r, 'cube', color, height=r * .3, glow=float(lit), spark=h)
 
+    def even(self):
+        pick = {}
+        for cell, x, y, corners in self.honeycomb(74):
+            h, acc = pick.setdefault(cell, (self.rng.random(), self.rng.choice(self.stops)))
+            f = max(0, 1 - math.hypot(x - self.w * .72, y - self.h * .5) / 1500)
+            t, lit = max(0, min(.9999, x / self.w * .7 + y / self.h * .3)) * 2, h < .09 * f * 2
+            color = mix(mix(self.DARK[int(t)], self.DARK[int(t) + 1], t % 1), acc, .75 if lit else .06 * h)
+            yield self.put(Slot(x, y, 74, 'cube', color, height=22, corners=corners, glow=float(lit), spark=h), cell)
+
     def pose(self, s, t):
         v = self.wave(s, t)
         return Pose(s.glow * 5 * (1 + v), light=1 + (.2 if s.glow else .1) * v)
