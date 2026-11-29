@@ -362,6 +362,177 @@ PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
 ('digital-rain','#020806',rain),('circuit-traces','#08130f',traces)]
 NAMES=[p[0] for p in PATTERNS]
+# ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
+# A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
+TEXT_RAMP=' .,:;-~=+*ox%#&@'
+def load_parts():
+    """Pillow and the two folders are only needed here, so plain pictures work without them."""
+    global copy,time,shutil,Image,ImageChops,ImageDraw,ImageFilter,ImageFont,ASSETS,TEMPLATES,BLACK,Run,area,LOOP
+    import copy,time,shutil
+    from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageFont
+    import assets,templates
+    from assets.base import BLACK,Run,area
+    from templates.base import LOOP
+    ASSETS,TEMPLATES=assets.catalog(),templates.catalog()
+TEXT_FONT='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
+def beads(slot, size):
+    """A path, as a row of places for parts that are not paths themselves."""
+    p, gap = slot.path, size * 2.1
+    total = sum(math.dist(a, b) for a, b in zip(p, p[1:]))
+    n = max(1, round(total / gap)); want, run, k = [(v + .5) * total / n for v in range(n)], 0, 0
+    for a, b in zip(p, p[1:]):
+        d = math.dist(a, b)
+        while k < n and want[k] <= run + d and d:
+            f = (want[k] - run) / d; k += 1
+            s = copy.copy(slot)
+            s.x, s.y, s.r, s.path, s.corners = a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, size, None, None
+            s.turn, s.unit = math.atan2(b[1] - a[1], b[0] - a[0]), None
+            yield s
+        run += d
+
+class Scene:
+    """A template whose slots have been filled with assets."""
+    def __init__(self, template, swaps):
+        self.t, self.items, pick = template, [], random.Random('mix')
+        for s in template.slots:
+            names = swaps.get(s.role) or [s.asset]
+            cls = ASSETS[pick.choice(names)]
+            if s.path and not issubclass(cls, Run): self.items += [cls(b) for b in beads(s, max(s.width * 1.6, min(s.r, 9 * s.width) * .45))]
+            else: self.items.append(cls(s))
+        w, a = template.w, math.radians(template.pitch)
+        self.c, self.s, self.dist = math.cos(a), math.sin(a), w * 1.5
+
+    def project(self, p):
+        t = self.t
+        if not t.pitch: return p[0], p[1] - p[2] * t.lean
+        x, y = p[0] - t.w / 2, p[1] - t.h / 2
+        k = self.dist / (self.dist - p[2] * self.c - y * self.s) * 1.05
+        return t.w / 2 + x * k, t.h / 2 + (y * self.c - p[2] * self.s) * k
+
+    def shapes(self, time, layer=None):
+        t = self.t
+        for item in self.items:
+            s = item.slot
+            if layer is not None and s.layer != layer: continue
+            if not s.path and not s.corners:
+                x, y = self.project((s.x, s.y, 0)); m = s.r * 3 + s.height
+                if not (-m < x < t.w + m and -m < y < t.h + m): continue
+            for kind, pts, *rest in item.shapes(t.pose(s, time)):
+                q = [self.project(p) for p in pts]
+                if kind == 'face' and not rest[1] and area(q) <= 0: continue      # a side facing away
+                yield kind, q, *rest, s
+
+def whole(c): return tuple(max(0, min(255, int(v))) for v in c)
+
+def picture(sc, time, size, smooth=2):
+    t, W, H = sc.t, size[0] * smooth, size[1] * smooth
+    k, img = W / t.w, sc.t.paint((W, H))
+    for layer in sorted({i.slot.layer for i in sc.items}, reverse=True):
+        shapes = list(sc.shapes(time, layer))
+        soft = t.blur[layer - 1] * H if layer and layer <= len(t.blur) else 0
+        if t.shadows and not layer:          # what stands up casts a shadow, and what glows spills light
+            small = (W // 4, H // 4); f = k / 4
+            dark, glow = Image.new('L', small, 0), Image.new('RGB', small, 0)
+            dd, dg = ImageDraw.Draw(dark), ImageDraw.Draw(glow)
+            for sh in shapes:
+                s = sh[-1]; o = s.height * .7
+                if sh[0] == 'line':
+                    dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
+                    if s.glow: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
+                else:
+                    dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
+                    if s.glow: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
+            dark = dark.filter(ImageFilter.GaussianBlur(t.h * .004 * f)).resize((W, H)); glow = glow.filter(ImageFilter.GaussianBlur(t.h * .009 * f)).resize((W, H))
+            img.paste(BLACK, (0, 0), dark); img = ImageChops.screen(img, glow)
+        d = ImageDraw.Draw(img)
+        for kind, q, a, b, _ in shapes:
+            pts = [(x * k, y * k) for x, y in q]
+            if kind == 'face': d.polygon(pts, whole(a))
+            else: d.line(pts, whole(b), max(1, round(a * k)), joint='curve')
+        if soft: img = Image.blend(img.filter(ImageFilter.GaussianBlur(soft)), Image.new('RGB', img.size, whole(t.ground)), .15)
+    img = t.finish(img)
+    return img.resize(size, Image.LANCZOS) if smooth > 1 else img
+
+def ink(c): return whole(v * 1.35 + 10 for v in c)
+def stroke(a, b, kx, ky):
+    dx, dy = (b[0] - a[0]) * kx * 7, (b[1] - a[1]) * ky * 12
+    return '-' if abs(dy) < abs(dx) * .4 else '|' if abs(dx) < abs(dy) * .4 else '/' if dx * dy < 0 else '\\'
+
+def grid(sc, time, cols, rows):
+    """Characters and colors: ends fill by brightness, sides and lines use a stroke along them."""
+    kx, ky = cols / sc.t.w, rows / sc.t.h
+    ids = Image.new('I', (cols, rows), 0); d, seen = ImageDraw.Draw(ids), [(' ', BLACK)]
+    for kind, q, a, b, s in sc.shapes(time):
+        pts = [(x * kx - .5, y * ky - .5) for x, y in q]
+        if kind == 'face':
+            c = whole(a); lum = (.3 * c[0] + .59 * c[1] + .11 * c[2]) / 190
+            ch = TEXT_RAMP[min(15, int(lum ** .7 * 16))] if b else stroke(q[0], q[1], kx, ky) if max(c) > 34 else ' '
+            d.polygon(pts, len(seen)); seen.append((ch, c))
+        else:
+            if max(b) < 24: continue
+            for u, v, m, n in zip(q, q[1:], pts, pts[1:]): d.line([m, n], len(seen)); seen.append((stroke(u, v, kx, ky), whole(b)))
+    px = ids.load()
+    return [[seen[px[x, y]] for x in range(cols)] for y in range(rows)]
+
+def text_picture(sc, time, size, cw):
+    ch = cw * 12 // 7; font = ImageFont.truetype(TEXT_FONT, cw * 1.6)
+    img = Image.new('RGB', size, whole(v * .5 for v in sc.t.ground)); d = ImageDraw.Draw(img)
+    for r, row in enumerate(grid(sc, time, size[0] // cw + 1, size[1] // ch + 1)):
+        for k, (g, c) in enumerate(row):
+            if g != ' ': d.text((k * cw, r * ch), g, ink(c), font)
+    return img
+
+def play(sc, fps=12):
+    out, start = sys.stdout, time.monotonic()
+    out.write('\033[?1049h\033[?25l')
+    try:
+        while True:
+            now, n, lines = time.monotonic(), shutil.get_terminal_size(), []
+            for row in grid(sc, (now - start) % LOOP, n.columns, max(1, n.lines - 1)):
+                last, line = None, []
+                for g, c in row:
+                    if g != ' ' and c != last: line.append('\033[38;2;%d;%d;%dm' % ink(c)); last = c
+                    line.append(g)
+                lines.append(''.join(line) + '\033[0m')
+            out.write('\033[H' + '\n'.join(lines)); out.flush()
+            time.sleep(max(0, 1 / fps - (time.monotonic() - now)))
+    except KeyboardInterrupt: pass
+    finally: out.write('\033[0m\033[?25h\033[?1049l'); out.flush()
+
+def swaps_for(a,names,parts):
+    """Turn --asset values into {template: {role: [assets]}}, checking every name."""
+    swaps={n:{} for n in names}
+    for n in names:
+        roles=set(s.role for s in TEMPLATES[n](1200,800).slots)
+        for x in parts:
+            role,_,list_=x.rpartition('='); role=role or ('main' if 'main' in roles else 'wire'); list_=[p.strip() for p in list_.split(',')]
+            if role not in roles: a.error(f'{n} has no role "{role}" (it has: {", ".join(sorted(roles))})')
+            for p in list_:
+                if p not in ASSETS: a.error(f'no asset "{p}" (there are: {", ".join(ASSETS)})')
+            swaps[n][role]=list_
+    return swaps
+def build(a,v,names,out):
+    """Draw the named templates from parts."""
+    load_parts()
+    kind='gif' if v.gif else 'png'; w,h=v.size or ((960,450) if v.gif else (2508,1174)); scale=v.scale or 1; swaps=swaps_for(a,names,v.asset)
+    if v.terminal: n=shutil.get_terminal_size(); w,h=n.columns*7,max(1,n.lines-1)*12
+    th=1174/scale; tw=th*w/h # parts keep their size compared with the picture, whatever its size
+    if tw*th>16384*8192: a.error('that is too many shapes to draw; use a larger --scale')
+    if v.random: v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
+    scene=lambda n: Scene(TEMPLATES[n](tw,th,v.seed,v.colors),swaps[n])
+    if v.terminal: return play(scene(names[0]))
+    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+('-ascii' if v.ascii else '')+'-model.'+kind
+    jobs=[(n,os.path.join(out,n+tag)) for n in names]
+    old=[p for _,p in jobs if os.path.exists(p)]
+    if old and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
+    os.makedirs(out,exist_ok=True)
+    for n,p in jobs:
+        sc=scene(n); draw=(lambda t: text_picture(sc,t,(w,h),6 if v.gif else 8)) if v.ascii else (lambda t: picture(sc,t,(w,h)))
+        if not v.gif: draw(v.time%LOOP).save(p)
+        else:
+            f=[draw(k*LOOP/80) for k in range(80)]; pal=f[0].quantize(128); f=[x.quantize(palette=pal,dither=0) for x in f]
+            f[0].save(p,save_all=True,append_images=f[1:],duration=100,loop=0)
+        print(p)
 def size_arg(v):
     m=re.fullmatch(r'(\d{1,5})[xX](\d{1,5})',v)
     if not m: raise argparse.ArgumentTypeError('use WIDTHxHEIGHT, such as 3840x2160')
@@ -392,15 +563,32 @@ def main():
     a.add_argument('-o','--out',metavar='DIR',help='output folder (default: the generated folder next to this script, when any option is used)')
     a.add_argument('-f','--force',action='store_true',help='overwrite existing files')
     a.add_argument('-l','--list',action='store_true',help='list the patterns and exit')
+    b=a.add_argument_group('building from parts')
+    b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
+    b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
+    b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
+    m=b.add_mutually_exclusive_group()
+    m.add_argument('--gif',action='store_true',help='build from parts and save the 8-second loop (default size: 960x450)')
+    m.add_argument('--terminal',action='store_true',help='build from parts and play one pattern here; Ctrl+C stops')
+    b.add_argument('--time',type=float,default=0.0,metavar='SEC',help='build from parts at this moment of the loop, 0 to 8')
+    b.add_argument('--parts',action='store_true',help='list the parts, and the roles in each pattern, and exit')
     v=a.parse_args()
     if v.list: print('\n'.join(NAMES)); return
     names=[n.strip() for x in v.pattern for n in x.split(',')] if v.pattern else NAMES
     for n in names:
         if n not in NAMES: a.error(f'unknown pattern "{n}" (choose from: {", ".join(NAMES)})')
+    if v.parts:
+        load_parts(); print('parts'); [print(f'  {n:14}{c.kind}') for n,c in ASSETS.items()]
+        print('roles'); [print(f'  {n:17}'+', '.join(dict.fromkeys(s.role for s in TEMPLATES[n](1200,800).slots))) for n in NAMES]
+        return
     if v.shape and not v.wild: a.error('--shape needs --wild')
     stock=len(sys.argv)==1
     here=os.path.dirname(os.path.realpath(__file__))
     out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
+    if v.asset or v.model or v.ascii or v.gif or v.terminal or v.time:
+        if v.wild: a.error('--wild and --shape do not work when building from parts yet')
+        if v.terminal and len(names)!=1: a.error('--terminal plays one pattern; choose it with -p')
+        return build(a,v,names,out)
     w,h=v.size or (2508,1174); scale=v.scale or 1
     if v.random or (v.wild and v.seed is None): v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
     SEED,COLORS,SHAPE=v.seed,v.colors,v.shape
