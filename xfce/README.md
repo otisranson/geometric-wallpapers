@@ -4,7 +4,7 @@
 
 Commands here are run from the project folder. To download it, see [Use them](../README.md#use-them).
 
-`xfce/animate.py` draws any of the nine patterns as moving ASCII characters, live behind your windows.
+`xfce/animate.py` draws any of the eight patterns as moving ASCII characters, live behind your windows.
 
 ## What you need
 
@@ -52,7 +52,7 @@ To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Erro
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Which of the nine patterns (default: `ubuntu-triangles`) |
+| `-p`, `--pattern NAME` | Which of the eight patterns (default: `ubuntu-triangles`) |
 | `--effect NAME` | `rain`, `wave`, `shimmer`, `pulse`, or `auto` (the default) |
 | `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 10) |
 | `--white N` | Fade the highlights to white, 0 (off) to 1 |
