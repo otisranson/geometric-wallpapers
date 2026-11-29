@@ -56,7 +56,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--wild` and `--shape` do not work when building from parts.
 - Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
 - Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
-- `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
+- `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
 - `cymatics` is the slowest in the terminal (about 0.5 frames a second at 140x44), because it has over 5,000 parts. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
 - `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
@@ -65,7 +65,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--layer` with `--ascii`: no blur, so depth comes only from size and dimming.
 - `--layer` makes long file names.
 - `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
-- `--proportional` on `nord-peaks` with other parts looks flat, and on `circuit-traces` it is sparse.
+- `--proportional` on `nord-peaks` with other parts looks flat, and on `circuit-traces` it is sparse. On `spirals` and `sunflower` it looks like nested rectangles, because `even()` is a square spiral.
 - `--proportional` is exact in the layout, but drawn shares round to whole pixels (up to 5.9% off for the tiny `digital-rain` cells at 1300x608). Seams are drawn under the faces to hide hairline cracks.
 - The `circuit` part is still small in each cell with `--proportional`, crowded on the `circuit` template, and cut into by the next row on `nord-peaks`. In a mix, it overlaps the other parts.
 
