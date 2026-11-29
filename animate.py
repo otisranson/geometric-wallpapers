@@ -53,12 +53,37 @@ def backdrop(img):
     for k,c in px:
         n+=k
         if n>=64: return tuple(int(v*.75*min(1,60/max(*c,1))) for v in c)
+def choose_colors(color,lum,n=16):
+    """Pick n colors that suit the bright, colorful cells rather than whatever covers the most area. Returns them and each cell's choice."""
+    bins={}
+    for c,v in zip(color,lum):
+        w=.002+v*v*(.1+(max(c)-min(c))/255); b=bins.setdefault((c[0]>>4,c[1]>>4,c[2]>>4),[0,0,0,0]); b[3]+=w
+        for k in range(3): b[k]+=c[k]*w
+    pts=[(b[0]/b[3],b[1]/b[3],b[2]/b[3]) for b in bins.values()]; ws=[b[3] for b in bins.values()]
+    dist=lambda p,q: (p[0]-q[0])**2+(p[1]-q[1])**2+(p[2]-q[2])**2
+    pal=[pts[max(range(len(pts)),key=ws.__getitem__)]]; near=[dist(p,pal[0]) for p in pts]
+    while len(pal)<min(n,len(pts)): # each next color is the one the palette serves worst
+        i=max(range(len(pts)),key=lambda k:near[k]*ws[k]**.5); pal.append(pts[i]); near=[min(d,dist(p,pts[i])) for d,p in zip(near,pts)]
+    for _ in range(8): # then settle each one in the middle of the colors it stands for
+        acc=[[0,0,0,0] for _ in pal]
+        for p,w in zip(pts,ws):
+            a=acc[min(range(len(pal)),key=lambda k:dist(p,pal[k]))]; a[3]+=w
+            for k in range(3): a[k]+=p[k]*w
+        pal=[(a[0]/a[3],a[1]/a[3],a[2]/a[3]) if a[3] else q for a,q in zip(acc,pal)]
+    pick={b:min(range(len(pal)),key=lambda k:dist(p,pal[k])) for b,p in zip(bins,pts)}
+    return [tuple(round(v) for v in p) for p in pal],[pick[c[0]>>4,c[1]>>4,c[2]>>4] for c in color]
+def gif_palette(sc,bg):
+    """A palette image for GIF frames, made from every tint the animation can use, so no rare color is lost."""
+    tints=[bg]*64
+    for c in set(sc.col):
+        for l in range(LEVELS):
+            q=sc.color(c,l); tints+=[tuple(max(b,int(v*a)) for v,b in zip(q,bg)) for a in(1,.7,.4)]
+    im=Image.new('RGB',(len(tints),1)); im.putdata(tints); return im.quantize(256)
 class Scene:
     """Works out, for any moment, which tile each cell shows. A tile is (glyph, color, level)."""
     def __init__(s,img,cw,effect,seed):
         s.cols,s.rows,s.ch,color,s.lum,edge=text_cells(img,cw); s.cw=cw; r=random.Random(seed); s.effect=effect
-        strip=Image.new('RGB',(s.cols,s.rows)); strip.putdata(color); q=strip.quantize(16); pal=(q.getpalette()+[0]*48)[:48]
-        s.pal=[tuple(pal[i*3:i*3+3]) for i in range(16)]; s.col=list(q.tobytes())
+        s.pal,s.col=choose_colors(color,s.lum)
         s.n=len(RAMP); s.masks=[mask(g,cw,s.ch) for g in RAMP+EDGES]; s.edge=edge
         a=r.uniform(0,math.tau); kx,ky=math.cos(a)*.16,math.sin(a)*.27
         cx,cy=s.cols*r.uniform(.3,.7),s.rows*r.uniform(.3,.7); R=range(len(s.lum))
@@ -262,6 +287,6 @@ def main():
     sc=Scene(img,v.cell or (10 if scr else 7),eff,7); back=Image.new('RGB',img.size,bg)
     if scr: live(scr,sc,back,v.fps,v.seconds); return
     cache={}; fr=[frame(sc,back,k/v.fps,cache) for k in range(max(2,round((v.seconds or 4)*v.fps)))]
-    pal=fr[0].quantize(128); fr=[f.quantize(palette=pal,dither=0) for f in fr]; os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
+    pal=gif_palette(sc,bg); fr=[f.quantize(palette=pal,dither=0) for f in fr]; os.makedirs(os.path.dirname(p) or '.',exist_ok=True)
     fr[0].save(p,save_all=True,append_images=fr[1:],duration=round(1000/v.fps),loop=0); print(p)
 if __name__=='__main__': main()
