@@ -1,7 +1,7 @@
 """What every atomic part has in common. An Asset is built to fill one Slot of a template.
 
 x is right, y is down, z is toward you. shapes(pose) gives what to draw, in order:
-('face', points, color, is it a flat end) or ('line', points, width, color).
+('face', points, color or (color, points) for tone(), is it a flat end) or ('line', points, width, color).
 """
 import math
 
@@ -16,14 +16,17 @@ BLACK, WHITE = (0, 0, 0), (255, 255, 255)
 def area(p): return sum(a[0] * b[1] - b[0] * a[1] for a, b in zip(p, p[1:] + p[:1])) / 2
 def normal(p):
     n = [0, 0, 0]
-    for a, b in zip(p, p[1:] + p[:1]):
-        for k in range(3): n[k] += a[(k + 1) % 3] * b[(k + 2) % 3] - a[(k + 2) % 3] * b[(k + 1) % 3]
+    for (ax, ay, az), (bx, by, bz) in zip(p, p[1:] + p[:1]):
+        n[0] += ay * bz - az * by; n[1] += az * bx - ax * bz; n[2] += ax * by - ay * bx
     d = math.sqrt(sum(v * v for v in n)) or 1
     return [v / d for v in n]
 def shade(c, p):
     """A face seen flat-on keeps its color; others lighten or darken by how they face the light."""
     k = .42 + .853 * max(0, sum(a * b for a, b in zip(normal(p), KEY)))
     return tuple(v * k for v in c)
+def tone(c):
+    """A face's color. Raised faces give (color, points), so that only the ones that show are ever shaded."""
+    return shade(*c) if len(c) == 2 else c
 def regular(n, turn=0.0): return [(math.sin(turn + TAU * k / n), -math.cos(turn + TAU * k / n)) for k in range(n)]
 
 
@@ -78,8 +81,8 @@ class Block(Asset):
             top.append((self.x + dx, self.y + dy, max(.5, z + pose.tx * dx + pose.ty * dy)))
         low = [(x, y, 0) for x, y in base]
         sides = [[low[k], low[j], top[j], top[k]] for k in range(len(low)) for j in [(k + 1) % len(low)]]
-        for q in sorted(sides, key=lambda q: q[0][1] + q[1][1]): yield 'face', q, shade(color, q), False
-        yield 'face', top, shade(color, top), True
+        for q in sorted(sides, key=lambda q: q[0][1] + q[1][1]): yield 'face', q, (color, q), False
+        yield 'face', top, (color, top), True
 
     def shapes(self, pose):
         yield from self.body(self.base, pose, tuple(v * pose.light for v in self.slot.color))

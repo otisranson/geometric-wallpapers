@@ -25,9 +25,10 @@ class Cymatics(Template):
 
     def field(self, x, y):
         f = gx = gy = 0
+        x, y, sin, cos = x - self.cx, y - self.cy, math.sin, math.cos
         for s, a, b in self.waves:
-            v = a * (x - self.cx) + b * (y - self.cy)
-            n = s * math.sin(v); f += s * math.cos(v); gx -= a * n; gy -= b * n
+            v = a * x + b * y
+            n = s * sin(v); f += s * cos(v); gx -= a * n; gy -= b * n
         return f, gx, gy
 
     def start(self):
@@ -55,7 +56,8 @@ class Cymatics(Template):
                     d = gx * gx + gy * gy + 1e-12
                     k = f / d; far = abs(k) * math.sqrt(d)
                     if far > g * 2: k *= g * 2 / far
-                    x, y = x - k * gx, y - k * gy
+                    last, x, y = (x, y), x - k * gx, y - k * gy
+                    if (x, y) == last: break     # settled
                 f, gx, gy = self.field(x, y)
                 if abs(f) > .02 * self.top or not (-g < x < self.w + g and -g < y < self.h + g): continue
                 steep = math.hypot(gx, gy) / (self.top * self.rate)

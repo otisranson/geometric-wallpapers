@@ -426,11 +426,11 @@ NAMES=[p[0] for p in PATTERNS]
 TEXT_RAMP=' .,:;-~=+*ox%#&@'
 def load_parts():
     """Pillow and the two folders are only needed here, so plain pictures work without them."""
-    global copy,time,shutil,Image,ImageChops,ImageDraw,ImageFilter,ImageFont,ASSETS,TEMPLATES,BLACK,Run,area,LOOP
+    global copy,time,shutil,Image,ImageChops,ImageDraw,ImageFilter,ImageFont,ASSETS,TEMPLATES,BLACK,Run,area,tone,LOOP
     import copy,time,shutil
     from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageFont
     import assets,templates
-    from assets.base import BLACK,Run,area
+    from assets.base import BLACK,Run,area,tone
     from templates.base import LOOP
     ASSETS,TEMPLATES=assets.catalog(),templates.catalog()
 TEXT_FONT='/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf'
@@ -500,6 +500,7 @@ class Scene:
             else: self.items.append(cls(s))
         w, a = template.w, math.radians(template.pitch)
         self.c, self.s, self.dist = math.cos(a), math.sin(a), w * 1.5
+        self.kept = {}                       # what each part looked like last time, in case it has not moved
 
     def project(self, p):
         t = self.t
@@ -509,8 +510,8 @@ class Scene:
         return t.w / 2 + x * k, t.h / 2 + (y * self.c - p[2] * self.s) * k
 
     def shapes(self, time, layer=None):
-        t = self.t
-        for item in self.items:
+        t, lean, flat, kept = self.t, self.t.lean, not self.t.pitch, self.kept
+        for k, item in enumerate(self.items):
             s = item.slot
             if layer is not None and s.layer != layer: continue
             if not s.path and not s.corners:
@@ -519,12 +520,22 @@ class Scene:
             pose = t.pose(s, time)
             if s.move: pose.light *= 1 + .3 * s.move * math.sin(4 * math.pi * time / LOOP)
             if t.share: pose.lift = 0        # nothing may move out of its cell
-            for kind, pts, *rest in item.shapes(pose):
-                q = [self.project(p) for p in pts]
-                if kind == 'face' and not rest[1] and area(q) <= 0: continue      # a side facing away
-                yield kind, q, *rest, s
+            now, (last, out) = (pose.lift, pose.tx, pose.ty, pose.light, pose.turn), kept.get(k, (None, None))
+            if now != last:
+                out = []
+                for kind, pts, a, b in item.shapes(pose):
+                    q = [(x, y - z * lean) for x, y, z in pts] if flat else [self.project(p) for p in pts]
+                    if kind == 'face' and not b and area(q) <= 0: continue        # a side facing away
+                    out.append((kind, q, a, b, s))
+                kept[k] = now, out
+            yield from out
 
 def whole(c): return tuple(max(0, min(255, int(v))) for v in c)
+
+def by_channel(img, job):
+    """The same as job(img), one color channel to a core. Pillow lets go of Python while it filters and resizes."""
+    from concurrent.futures import ThreadPoolExecutor
+    with ThreadPoolExecutor(3) as pool: return Image.merge(img.mode, list(pool.map(job, img.split())))
 
 def picture(sc, time, size, smooth=2):
     t, W, H = sc.t, size[0] * smooth, size[1] * smooth
@@ -552,14 +563,14 @@ def picture(sc, time, size, smooth=2):
             d = ImageDraw.Draw(img)
             if t.share:                      # equal cells round to hairline cracks: color the seams first, then cover them
                 for kind, q, a, b, _ in shapes:
-                    if kind == 'face': d.line([(x * k, y * k) for x, y in q + q[:1]], whole(a), 3)
+                    if kind == 'face': d.line([(x * k, y * k) for x, y in q + q[:1]], whole(tone(a)), 3)
             for kind, q, a, b, _ in shapes:
                 pts = [(x * k, y * k) for x, y in q]
-                if kind == 'face': d.polygon(pts, whole(a))
+                if kind == 'face': d.polygon(pts, whole(tone(a)))
                 else: d.line(pts, whole(b), max(1, round(a * k)), joint='curve')
-        if soft: img = Image.blend(img.filter(ImageFilter.GaussianBlur(soft)), Image.new('RGB', img.size, whole(t.ground)), .15)
+        if soft: img = Image.blend(by_channel(img, lambda c: c.filter(ImageFilter.GaussianBlur(soft))), Image.new('RGB', img.size, whole(t.ground)), .15)
     img = t.finish(img)
-    return img.resize(size, Image.LANCZOS) if smooth > 1 else img
+    return by_channel(img, lambda c: c.resize(size, Image.LANCZOS)) if smooth > 1 else img
 
 def ink(c): return whole(v * 1.35 + 10 for v in c)
 def stroke(a, b, kx, ky):
@@ -573,14 +584,19 @@ def grid(sc, time, cols, rows):
     for kind, q, a, b, s in sc.shapes(time):
         pts = [(x * kx - .5, y * ky - .5) for x, y in q]
         if kind == 'face':
-            c = whole(a); lum = (.3 * c[0] + .59 * c[1] + .11 * c[2]) / 190
-            ch = TEXT_RAMP[min(15, int(lum ** .7 * 16))] if b else stroke(q[0], q[1], kx, ky) if max(c) > 34 else ' '
-            d.polygon(pts, len(seen)); seen.append((ch, c))
+            d.polygon(pts, len(seen)); seen.append((q, a, b))
         else:
             if max(b) < 24: continue
-            for u, v, m, n in zip(q, q[1:], pts, pts[1:]): d.line([m, n], len(seen)); seen.append((stroke(u, v, kx, ky), whole(b)))
+            for u, v, m, n in zip(q, q[1:], pts, pts[1:]): d.line([m, n], len(seen)); seen.append((u, v, b, None))
+    def look(v):                             # only for the shapes that ended up showing
+        if len(v) == 2: return v
+        if len(v) == 4: return stroke(v[0], v[1], kx, ky), whole(v[2])
+        q, a, b = v; c = whole(tone(a)); lum = (.3 * c[0] + .59 * c[1] + .11 * c[2]) / 190
+        return TEXT_RAMP[min(15, int(lum ** .7 * 16))] if b else stroke(q[0], q[1], kx, ky) if max(c) > 34 else ' ', c
     px = ids.load()
-    return [[seen[px[x, y]] for x in range(cols)] for y in range(rows)]
+    found = [[px[x, y] for x in range(cols)] for y in range(rows)]
+    show = {i: look(seen[i]) for i in {i for row in found for i in row}}
+    return [[show[i] for i in row] for row in found]
 
 def text_picture(sc, time, size, cw):
     ch = cw * 12 // 7; font = ImageFont.truetype(TEXT_FONT, cw * 1.6)
@@ -590,28 +606,59 @@ def text_picture(sc, time, size, cw):
             if g != ' ': d.text((k * cw, r * ch), g, ink(c), font)
     return img
 
+def frame(sc, time, cols, rows):
+    """One terminal screen, as text with color codes."""
+    lines = []
+    for row in grid(sc, time, cols, rows):
+        last, line = None, []
+        for g, c in row:
+            if g != ' ' and c != last: line.append('\033[38;2;%d;%d;%dm' % ink(c)); last = c
+            line.append(g)
+        lines.append(''.join(line) + '\033[0m')
+    return '\033[H' + '\n'.join(lines)
+
+WORK = None                                  # the scene, for the helper processes, which start as copies of this one
+def helper(job): return job, frame(WORK, *job)
+def helpers():
+    """One helper process for each spare core, or None where processes cannot be copied."""
+    import multiprocessing, signal
+    n = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count() or 1
+    if n < 2 or 'fork' not in multiprocessing.get_all_start_methods(): return None
+    return multiprocessing.get_context('fork').Pool(min(n - 1, 8), signal.signal, (signal.SIGINT, signal.SIG_IGN))
+
 def play(sc, fps=12):
-    out, start = sys.stdout, time.monotonic()
-    out.write('\033[?1049h\033[?25l')
+    """Play the loop. It is always the same frames, so each is drawn once, by the helpers, and then kept."""
+    global WORK
+    WORK, out, total, ready, size, jobs = sc, sys.stdout, int(LOOP * fps), {}, None, iter(())
+    order = sorted(range(total), key=lambda k: f'{k:08b}'[::-1])      # spread out first, then the ones in between
+    pool = helpers()
+    from multiprocessing import TimeoutError as TimeoutError_
+    out.write('\033[?1049h\033[?25l'); start = time.monotonic()
     try:
         while True:
-            now, n, lines = time.monotonic(), shutil.get_terminal_size(), []
-            for row in grid(sc, (now - start) % LOOP, n.columns, max(1, n.lines - 1)):
-                last, line = None, []
-                for g, c in row:
-                    if g != ' ' and c != last: line.append('\033[38;2;%d;%d;%dm' % ink(c)); last = c
-                    line.append(g)
-                lines.append(''.join(line) + '\033[0m')
-            out.write('\033[H' + '\n'.join(lines)); out.flush()
+            now, n = time.monotonic(), shutil.get_terminal_size()
+            if (n.columns, n.lines) != size:
+                size, ready = (n.columns, n.lines), {}; cols, rows = n.columns, max(1, n.lines - 1)
+                if pool: pool.terminate(); pool = helpers(); jobs = pool.imap_unordered(helper, [(k / fps, cols, rows) for k in order])
+            k = int((now - start) * fps) % total
+            if pool:
+                try:
+                    while len(ready) < total: (t, *_), text = jobs.next(0 if ready else None); ready[round(t * fps)] = text
+                except TimeoutError_: pass
+                k = next(j % total for j in range(k, k - total, -1) if j % total in ready)
+            elif k not in ready: ready[k] = frame(sc, k / fps, cols, rows)
+            out.write(ready[k]); out.flush()
             time.sleep(max(0, 1 / fps - (time.monotonic() - now)))
     except KeyboardInterrupt: pass
-    finally: out.write('\033[0m\033[?25h\033[?1049l'); out.flush()
+    finally:
+        out.write('\033[0m\033[?25h\033[?1049l'); out.flush()
+        if pool: pool.terminate(); pool.join()
 
 def swaps_for(a,names,parts):
     """Turn --asset values into {template: {role: [assets]}}, checking every name."""
     swaps={n:{} for n in names}
     for n in names:
-        roles=set(s.role for s in TEMPLATES[n](1200,800).slots)
+        roles=set(s.role for s in TEMPLATES[n](300,200).slots) # every size has the same roles
         for x in parts:
             role,_,list_=x.rpartition('='); role=role or ('main' if 'main' in roles else 'wire'); list_=[p.strip() for p in list_.split(',')]
             if role not in roles: a.error(f'{n} has no role "{role}" (it has: {", ".join(sorted(roles))})')

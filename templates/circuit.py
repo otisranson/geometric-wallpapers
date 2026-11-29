@@ -54,6 +54,7 @@ class Circuit(Board):
         joins = lambda n, k: n in nets and nets[n] != k and nets[n] not in fed[k] and fan[nets[n]] < 4
         def link(k, start, first):
             best, heap, t, done = {}, [(0, 0, start, first, None)], 0, 0
+            low_x, high_x, low_y, high_y = max(0, start[0] - 30), min(nx - 1, start[0] + 30), max(0, start[1] - 30), min(ny - 1, start[1] + 30)
             while heap and done < 2600:
                 cost, _, n, d, prev = heapq.heappop(heap)
                 if (n, d) in best: continue
@@ -62,10 +63,12 @@ class Circuit(Board):
                     path, p = [n], prev
                     while p: path.append(p[0]); p = best[p]
                     return path
+                if n in nets and n != start: continue
+                i, j = n
                 for turn in (0, 1, -1, 2, -2):
-                    e = (d + turn) % 8; m = step(n, e)
-                    if not inside(m) or abs(m[0] - start[0]) > 30 or abs(m[1] - start[1]) > 30 or half(n, m) in used: continue
-                    if m in used and not joins(m, k) or n in nets and n != start or (m, e) in best: continue
+                    e = (d + turn) % 8; dx, dy = DIRS[e]; m = x, y = i + dx, j + dy
+                    if not (low_x <= x <= high_x and low_y <= y <= high_y) or (i + x, j + y, 'm') in used: continue
+                    if m in used and not joins(m, k) or (m, e) in best: continue
                     t += 1; heapq.heappush(heap, (cost + (1.41 if e % 2 else 1) + (0, .8, 2.4)[abs(turn)], t, m, e, (n, d)))
         inputs.sort(key=lambda v: v[1][0] + v[1][1] * .35)
         for k, n, g_in in inputs:

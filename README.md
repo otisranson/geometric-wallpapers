@@ -330,7 +330,8 @@ Building from parts is new and still being worked on:
 
 - The `circuit` part takes the room of several places, so it's spaced out. With `--proportional` it has to fit one share, so it's small: try `--scale 3`.
 - Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
-- `cymatics`, `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
+- In the terminal, the first seconds are choppy while the loop's frames are drawn, longest with `cymatics`.
+- The `glyph` part doesn't work on the `circuit` template yet.
 - `--cymatics` shows best on `hex-grid`, `iso-cubes`, `linux-triangles` and `sunflower`. It's faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, and fine figures need small parts: try `--scale .5`.
 - With `--proportional`, `nord-peaks` looks flat with other parts, `circuit-traces` is sparse, and `spirals` and `sunflower` look like nested rectangles.
 - Characters can't blur, so layers show less depth in text.

@@ -49,15 +49,18 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `spirals`: part k is turned k golden angles and is a constant factor farther out than part k-1. Two neighboring Fibonacci numbers (21 and 34) give two families of spirals, and `weave()` picks the growth at which they cross at 90 degrees, so the cells share corners all the way in. The flat version repeats the same math. `sunflower` is the earlier version, with parts closer to one size; it inherits `even()` and `pose()` from `Spirals`.
 - `cymatics`: `sound()` makes a standing wave, as a sum of cosines, for a square Chladni plate or a round water dish. Grains start on a shaken grid, take seven Newton steps to the nearest still line (where the wave is 0), and are dropped if too close to another. With layers, only the deepest keeps the `plate` hexagons. The flat version repeats the same math, in the same random order.
 - `--cymatics [SOUND]`: `Template.vibrate(n)` lays the wave from `sound()` over the finished slots (after `--layer`), recolors them by their distance to a still line, and sets `slot.move`, which swings their light over time. Long paths are cut into pieces so one wire can change along its length. With `-p cymatics` the number is used as the seed instead.
+- Speed: a raised face's color is `(color, points)`, and `tone()` shades it only if it is drawn. `Scene.kept` reuses parts whose pose has not changed. `grid()` picks characters only for shapes that show. `play()` draws each of the loop's 96 frames once, in forked helper processes, and then repeats them. `by_channel()` filters and resizes one color channel per thread. All of it must leave the output identical.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
 
 - `--wild` and `--shape` do not work when building from parts.
 - Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
-- Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
+- Terminal playback is only choppy for the first seconds (up to about 25 for `cymatics`), until every frame of the loop is drawn. On one core, or where processes cannot be forked, the first loop plays at drawing speed.
+- `glyph` as the main part crashes on the `circuit` template: its slots carry `data='board'`, which `Glyph` takes for strokes.
 - `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
-- `cymatics` is the slowest in the terminal (about 0.5 frames a second at 140x44), because it has over 5,000 parts. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
+- `cymatics` takes about 2.5 seconds to lay out. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
+- The `circuit` part on the `circuit` template takes about 5 seconds at 2508x1174, mostly Pillow's work on the big canvas and the PNG.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
 - `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
 - `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
