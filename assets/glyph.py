@@ -18,7 +18,7 @@ class Glyph(Asset):
 
     def shapes(self, pose):
         s = self.slot
-        strokes, dot = s.data or self.invent(random.Random(f'{s.x:.0f},{s.y:.0f}'))
+        strokes, dot = s.data if isinstance(s.data, tuple) else self.invent(random.Random(f'{s.x:.0f},{s.y:.0f}'))
         c, k = tuple(v * pose.light for v in s.color), s.r / 10.5
         spot = lambda q: ((q[0] - 1) * 7 * k, (q[1] - 1.5) * 6.6 * k)
         put = lambda pts: [(x, y, s.height + pose.lift) for x, y in self.at([(a / s.r, b / s.r) for a, b in pts])]

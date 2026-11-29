@@ -52,25 +52,35 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - Speed: a raised face's color is `(color, points)`, and `tone()` shades it only if it is drawn. `Scene.kept` reuses parts whose pose has not changed. `grid()` picks characters only for shapes that show. `play()` draws each of the loop's 96 frames once, in forked helper processes, and then repeats them. `by_channel()` filters and resizes one color channel per thread. All of it must leave the output identical.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
-## Known issues
+## Where things stand
 
-- `--wild` and `--shape` do not work when building from parts.
-- Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
-- Terminal playback is only choppy for the first seconds (up to about 25 for `cymatics`), until every frame of the loop is drawn. On one core, or where processes cannot be forked, the first loop plays at drawing speed.
-- `glyph` as the main part crashes on the `circuit` template: its slots carry `data='board'`, which `Glyph` takes for strokes.
-- `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
-- `cymatics` takes about 2.5 seconds to lay out. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
-- The `circuit` part on the `circuit` template takes about 5 seconds at 2508x1174, mostly Pillow's work on the big canvas and the PNG.
-- `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
-- `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
-- `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
-- `--layer` on `nord-peaks`: diamonds and circles show gaps and dark notches along the ridges, and the first rows of each layer stand out most.
-- `--layer` with `--ascii`: no blur, so depth comes only from size and dimming.
-- `--layer` makes long file names.
-- `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
-- `--proportional` on `nord-peaks` with other parts looks flat, and on `circuit-traces` it is sparse. On `spirals` and `sunflower` it looks like nested rectangles, because `even()` is a square spiral.
+Stopped here on 2026-11-29. Every planned feature is in: parts, layers, proportional, cymatics, spirals and sunflower. Done from the bug list: dim gates, the `circuit` part's size, speed, and the `glyph` crash. After that fix, 1,474 combinations drew without errors: every part in every role of every template, and every part with layers, proportional, both, or `--cymatics`. Drawing without errors does not mean looking good.
+
+## Left to fix
+
+In order of work, next one first:
+
+1. Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
+2. `--layer` on `nord-peaks`: diamonds and circles show gaps and dark notches along the ridges, and the first rows of each layer stand out most.
+3. `--proportional` on `nord-peaks` looks flat with other parts. On `spirals` and `sunflower` it looks like nested rectangles, because `even()` is a square spiral.
+4. `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
+5. `--proportional` on `circuit-traces` is sparse.
+6. `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
+7. `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
+8. The `circuit` part is small with `--proportional`, crowded on the `circuit` template, cut into by the next row on `nord-peaks`, too spread out to show the figure on `cymatics`, and overlaps the other parts in a mix.
+9. On `cymatics`, `--proportional` cells are too coarse for fine figures.
+10. `--wild` and `--shape` do not work when building from parts.
+11. `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
+12. `--layer` makes long file names.
+13. `nord-peaks` barely changes with the seed.
+14. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
+
+## Limits to leave alone
+
+- Terminal playback is choppy for the first seconds (up to about 25 for `cymatics`), until every frame of the loop is drawn. On one core, or where processes cannot be forked, the first loop plays at drawing speed.
+- `cymatics` takes about 2.5 seconds to lay out. The `circuit` part on the `circuit` template takes about 5.6 seconds at 2508x1174, mostly Pillow's work on the big canvas and the PNG.
 - `--proportional` is exact in the layout, but drawn shares round to whole pixels (up to 5.9% off for the tiny `digital-rain` cells at 1300x608). Seams are drawn under the faces to hide hairline cracks.
-- The `circuit` part is still small in each cell with `--proportional`, crowded on the `circuit` template, and cut into by the next row on `nord-peaks`. In a mix, it overlaps the other parts.
+- `--layer` with `--ascii`: no blur, so depth comes only from size and dimming.
 
 ## Working here
 
