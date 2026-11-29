@@ -39,9 +39,9 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 
 ## Templates
 
-![All nine templates](backgrounds/contact-sheet.png)
+![All ten templates](backgrounds/contact-sheet.png)
 
-There are nine. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are ten. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
@@ -54,6 +54,7 @@ There are nine. The options call them *patterns*, and you choose one with `-p`. 
 | [`linux-triangles`](backgrounds/07-linux-triangles.png) | Triangles from amber and orange to aubergine | `-p linux-triangles --seed 7` |
 | [`digital-rain`](backgrounds/08-digital-rain.png) | Columns of made-up glyphs raining in teal to lime | `-p digital-rain --seed 17` |
 | [`circuit-traces`](backgrounds/09-circuit-traces.png) | Circuit-board traces and vias with depth, some glowing in five colors | `-p circuit-traces --seed 21` |
+| [`spirals`](backgrounds/10-spirals.png) | Diamonds packed like the seeds of a sunflower, swirling from gold through pink to indigo | `-p spirals --seed 13` |
 
 ## Use them
 
@@ -63,7 +64,7 @@ To use the ready-made pictures, download the project and copy them somewhere per
 git clone https://github.com/otisranson/geometric-wallpapers.git
 cd geometric-wallpapers
 mkdir -p ~/.local/share/backgrounds/geometric
-cp backgrounds/0*.png ~/.local/share/backgrounds/geometric/
+cp backgrounds/[01]*.png ~/.local/share/backgrounds/geometric/
 ```
 
 Then choose one in your desktop's wallpaper settings. On XFCE you can also do it from a terminal:
@@ -93,7 +94,7 @@ python3 generate.py -p linux-triangles
 # one template, variation 42
 python3 generate.py -p linux-triangles --seed 42
 
-# a new variation of all nine
+# a new variation of all ten
 python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
@@ -119,7 +120,7 @@ These are for both ways of drawing, except `--wild` and `--shape`, which are fla
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all nine |
+| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all ten |
 | `-l`, `--list` | List the templates |
 
 **How it varies**
@@ -190,7 +191,7 @@ python3 generate.py -p circuit-traces -a via=star
 | Polygons | `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star`, `circle` |
 | Logic gates | `and-gate`, `nand-gate`, `or-gate`, `nor-gate`, `xor-gate`, `not-gate` |
 | Circuit | `circuit` (a small circuit of gates, wires and vias), `via` |
-| Solids | `cube`, `slab` |
+| Solids | `cube`, `slab`, `spiral` (a coil that turns in the `spirals` template) |
 | Paths | `wire`, `arc` |
 | Text | `glyph` |
 
@@ -206,7 +207,7 @@ A role is one kind of place in a template. A part named on its own goes in `main
 | `circuit-traces` | `wire`, `via` |
 | `gruvbox-truchet` | `main` (the thick lines), `thin` |
 | `nord-peaks` | `main` (the peaks), `ground` |
-| the other five | `main` |
+| the other six | `main` |
 
 A part that isn't a path, put in a path's place, is strung along it like beads.
 
@@ -238,7 +239,7 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 - A shape cut off by one edge has its missing piece at the opposite edge, so the two make one whole share.
 - A part that can't fill its cell, such as a star, stands on a tile that does. The tile and the part together are the share.
 - With layers, each share goes to one layer, so all the layers together still add up to 1.
-- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon` and the circuits get new layouts.
+- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon`, `spirals` and the circuits get new layouts.
 
 | Template | One share is |
 |---|---|
@@ -250,6 +251,7 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 | `digital-rain` | a glyph's cell, with faint glyphs between the streams |
 | `circuit` | a gate's cell; the wires run between cells |
 | `circuit-traces` | a cell with one trace |
+| `spirals` | a cell with a coil, along one square spiral |
 
 The shares are exact in the layout. A picture is made of whole pixels, so very small shares can differ slightly once drawn.
 
@@ -286,7 +288,7 @@ These work with `--seed`, `--random`, `--colors`, `--size`, `--scale`, `--out` a
 
 Building from parts is new and still being worked on:
 
-- Logic gates come out dark on some templates, and the `circuit` part is small. Try `--scale 4`.
+- The `circuit` part takes the room of several places, so it's spaced out. With `--proportional` it has to fit one share, so it's small: try `--scale 3`.
 - Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
 - `circuit`, `circuit-traces` and `linux-triangles` play slowly in the terminal.
 - With `--proportional`, `nord-peaks` looks flat with other parts, and `circuit-traces` is sparse.
@@ -354,7 +356,7 @@ It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README
 |---|---|
 | [`generate.py`](generate.py) | The generator: the flat templates, and building from parts |
 | [`assets/`](assets/) | The parts, one file each |
-| [`templates/`](templates/) | The nine layouts that parts go into, one file each |
+| [`templates/`](templates/) | The ten layouts that parts go into, one file each |
 | [`animate.py`](animate.py) | Turns a finished picture into text characters, moving, still or live |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |

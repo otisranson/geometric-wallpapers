@@ -5,8 +5,8 @@ Procedural wallpapers. The design: a template gives a base background and a list
 ## Layout
 
 - `generate.py`: the generator. Holds the original flat SVG patterns and the code that builds pictures from parts.
-- `assets/`: 21 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, wire, arc, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
-- `templates/`: nine layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
+- `assets/`: 22 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, spiral, wire, arc, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
+- `templates/`: ten layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
 - `animate.py`: turns a finished picture into ASCII art, a GIF or the live desktop. Independent of `generate.py`.
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
@@ -44,12 +44,12 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--ascii` exists in both scripts and works differently: `generate.py` draws the model, `animate.py` converts a finished picture.
 - `--layer` (up to three, back to front) gives each depth layer its own part. `Template.layers(n)` makes the slots: smaller, hazier copies with their own seeds, and openings in templates that cover the canvas. `slot.layer` 0 is the front. The circuits keep their own three layers, and `nord-peaks` shares out its rows.
 - `--proportional` divides the picture into x equal shares, 1/x each, adding up to 1. Each template's `even()` yields slots with a `cell` id and exact `corners`; a cell cut by an edge has its other piece, same id, at the opposite edge. Lean, pitch and lift are off, so a part covers only its own cell. A part that does not fit the cell's shape stands on a tile that does (`fit()` in `generate.py`). With layers, each cell goes to exactly one layer (`share_out`), in equal numbers. In `nord-peaks` a share is a row, in `circuit` a gate's cell.
+- An asset with a `span` (the `circuit` part) is too big for one place: `spread()` in `generate.py` keeps the most colorful places that have room and drops the rest, except with `--proportional`. A gate slot with `data='board'` (the `circuit` template) keeps the dark body; elsewhere gates are as bright as other parts.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
 
 - `--wild` and `--shape` do not work when building from parts.
-- Gates nearly vanish on `linux-triangles` and unlit `iso-cubes`: `Gate` mixes their insides toward dark green.
 - Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
 - Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
@@ -61,7 +61,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
 - `--proportional` on `nord-peaks` with other parts looks flat, and on `circuit-traces` it is sparse.
 - `--proportional` is exact in the layout, but drawn shares round to whole pixels (up to 5.9% off for the tiny `digital-rain` cells at 1300x608). Seams are drawn under the faces to hide hairline cracks.
-- The `circuit` part is tiny and dim at normal scale (readable at about `--scale 4`), its wires vanish on `nord-peaks`, neighbors overlap a little, and it is slow (about 12 s for `linux-triangles` at 1300x608 with two layers).
+- The `circuit` part is still small in each cell with `--proportional`, crowded on the `circuit` template, and cut into by the next row on `nord-peaks`. In a mix, it overlaps the other parts.
 
 ## Working here
 

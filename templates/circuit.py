@@ -96,7 +96,7 @@ class Circuit(Board):
                 cable([X(T(*q)) for q in ((-3, b), (-2.2, b), (-1.75, b * .62), (-.5, b * .62))], *lead.get(N(-3, b), (trace, False)), 'leg')
             cable([X(T(.9, 0)), X(T(3, 0))], col, hot, 'leg')
             x, y = X(T(0, 0))
-            tops.append(Slot(x, y, g * 1.35, kind + '-gate', col if hot else mix(trace, silk, .75), d * math.pi / 4, lift * 1.1, layer=layer, glow=float(hot), unit=g, role='main'))
+            tops.append(Slot(x, y, g * 1.35, kind + '-gate', col if hot else mix(trace, silk, .75), d * math.pi / 4, lift * 1.1, layer=layer, glow=float(hot), unit=g, role='main', data='board'))
         if even:
             mains = [s for s in tops if s.role == 'main']
             for s in mains: s.cell = int(s.x // (gx * 10)), int(s.y // (gy * 6))

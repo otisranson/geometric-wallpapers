@@ -357,10 +357,20 @@ def rain_columns():
                 else: glyph(x,py,mix(base,c,(.08+.82*f)*depth),2.1,1)
             y=tip+random.randint(3,space)
     return o
+def spirals():
+    """A sunflower head: each shape is turned by the golden angle from the one before, and arms appear by themselves."""
+    seed(13); cx,cy=W*random.uniform(.34,.66),H*random.uniform(.38,.62); far=math.hypot(max(cx,W-cx),max(cy,H-cy))+60; stops=cols('#ffd166','#ff7a18','#f107a3','#7b2ff7','#2b2a8c')
+    size,grow,arms,fill=vary(14,8,24),vary(.6,.52,.66),WILD.choice([1,2,3,5]) if WILD else 3,vary(.72,.6,.85); golden=math.pi*(3-math.sqrt(5)); o=[]; k=1
+    while size*k**grow<far:
+        r,a,spark=size*k**grow,k*golden,random.random(); s=r*math.sqrt(2*math.pi*grow/k); arm=.5+.5*math.cos(2*math.pi*arms*(8*k%21)/21); x,y=cx+r*math.cos(a),cy+r*math.sin(a); k+=1
+        if not(-s<x<W+s and -s<y<H+s): continue
+        c=mix('#0d0a1a',ramp(stops,r/far),.16+.7*arm*(.55+.45*spark)+.14*spark); t=a+math.pi/2
+        o.append(poly(at(x,y,s*fill,t) if SHAPE else [(x+(p*math.cos(t)-q*math.sin(t))*s*fill,y+(p*math.sin(t)+q*math.cos(t))*s*fill) for p,q in SHAPES['diamond']],c))
+    return o
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
-('digital-rain','#020806',rain),('circuit-traces','#08130f',traces)]
+('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
@@ -408,14 +418,31 @@ def fit(slot, cls):
     s.height = min(s.height, s.r * .5)
     return s
 
+def spread(chosen, template):
+    """Parts that span several places: keep the most colorful of them that have room, and drop the rest."""
+    put, drop = {}, set()
+    big = [(k, s, c) for k, (s, c) in enumerate(chosen) if c.span and not s.path and not s.unit]
+    for k, s, c in sorted(big, key=lambda v: min(v[1].color) - max(v[1].color)):
+        z = template.SIZE[s.layer]
+        r = 75 * z if template.back_role == 'ground' else min(max(s.r * c.span, 120 * z), 200 * z)
+        near = put.setdefault((s.layer, s.role), {}); i, j = int(s.x // (2 * r)), int(s.y // r)
+        if any(abs(x - s.x) < 2 * r and abs(y - s.y) < r * 1.05 for a in (-1, 0, 1) for b in (-2, -1, 0, 1, 2) for x, y in near.get((i + a, j + b), ())): drop.add(k); continue
+        near.setdefault((i, j), []).append((s.x, s.y))
+        s = copy.copy(s); s.r, s.turn, s.corners = r, 0, None
+        chosen[k] = s, c
+    return [v for k, v in enumerate(chosen) if k not in drop]
+
 class Scene:
     """A template whose slots have been filled with assets."""
     def __init__(self, template, swaps, layers=None):
         self.t, self.items, pick = template, [], random.Random('mix')
         roles = {s.role for s in template.slots}; main = 'main' if 'main' in roles else 'wire'
+        chosen = []
         for s in template.slots:
             names = layers[s.layer] if layers and s.role == main and layers[s.layer] != ['own'] else swaps.get(s.role) or [s.asset]
-            cls = ASSETS[pick.choice(names)]
+            chosen.append((s, ASSETS[pick.choice(names)]))
+        if not template.share: chosen = spread(chosen, template)
+        for s, cls in chosen:
             small = template.share and s.cell is not None and s.corners and fit(s, cls)
             if small: # a part of another shape stands on a tile that is exactly the cell
                 back = copy.copy(s); back.role, back.color, back.height, back.glow = template.back_role, mix_to(s.color, template.ground, template.back_dim), 0, 0.0

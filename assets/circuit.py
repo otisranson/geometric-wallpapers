@@ -1,5 +1,5 @@
-import random
-from .base import Asset, Slot
+import copy, random
+from .base import Asset, Slot, mix, WHITE
 from .and_gate import AndGate
 from .nand_gate import NandGate
 from .nor_gate import NorGate
@@ -31,17 +31,20 @@ FORK = dict(                                 # one gate drives two
 class Circuit(Asset):
     """A small circuit: gates wired together, with vias at its ends. Where it stands picks which one."""
     name, kind = 'circuit', 'circuit'
+    span = 3
 
     def __init__(self, slot):
+        if slot.unit: slot = copy.copy(slot); slot.r, slot.unit = slot.unit * 3.2, None   # the room of a gate on a board
         super().__init__(slot)
         rng, k = random.Random(f'circuit {slot.x:.0f},{slot.y:.0f}'), slot.r / 6.9
-        plan, high = rng.choice((JOIN, CHAIN, FORK)), slot.height if k > 12 else 0    # too small to show sides
+        plan, high = rng.choice((JOIN, CHAIN, FORK)), min(slot.height, k * .8) if k > 12 else 0    # too small to show sides
         put = lambda pts: self.at([(x / 6.9, y / 6.9) for x, y in pts])
         def part(cls, x, y, r, **more):
             (px, py), = put([(x, y)])
             return cls(Slot(px, py, r, color=slot.color, turn=slot.turn, height=high, glow=slot.glow, layer=slot.layer, **more))
-        self.parts = [Wire(Slot(slot.x, slot.y, slot.r, color=slot.color, path=put(p), width=k * .14, height=high, glow=slot.glow, layer=slot.layer)) for p in plan['wires']]
+        self.parts = [Wire(Slot(slot.x, slot.y, slot.r, color=mix(slot.color, WHITE, .25), path=put(p), width=k * .18, height=high, glow=slot.glow, layer=slot.layer)) for p in plan['wires']]
         self.parts += [part(Via, x, y, k * .34) for x, y in plan['vias']]
+        for v in self.parts[-len(plan['vias']):]: v.slot.color = mix(slot.color, WHITE, .25)
         self.parts += [part(rng.choice(kinds), x, y, k * 2.4, unit=k) for kinds, x, y in plan['gates']]
 
     def shapes(self, pose):

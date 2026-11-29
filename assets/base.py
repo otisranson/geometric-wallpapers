@@ -40,11 +40,12 @@ class Slot:
 
 class Pose:
     """How a template moves a slot at one moment."""
-    def __init__(s, lift=0.0, tx=0.0, ty=0.0, light=1.0): s.lift, s.tx, s.ty, s.light = lift, tx, ty, light
+    def __init__(s, lift=0.0, tx=0.0, ty=0.0, light=1.0, turn=0.0): s.lift, s.tx, s.ty, s.light, s.turn = lift, tx, ty, light, turn
 
 
 class Asset:
     name, kind = '', ''
+    span = 0                                 # over 0: too big for one place, so it takes the room of several
     def __init__(self, slot): self.slot = slot
     def shapes(self, pose): return []
 
@@ -117,12 +118,14 @@ class Gate(Block):
     def shapes(self, pose):
         s, c = self.slot, tuple(v * pose.light for v in self.slot.color)
         z, w = s.height * .5 + pose.lift, self.k * .12
-        wire = lambda pts: ('line', [(x, y, z) for x, y in self.unit(pts)], w, c)
+        leg = c if s.data == 'board' else mix(c, WHITE, .25)
+        wire = lambda pts: ('line', [(x, y, z) for x, y in self.unit(pts)], w, leg)
         if not s.unit:                       # standing alone: show its legs
             for b in self.inputs: yield wire([(-2.4, b * .62), (-.9, b * .62)])
             yield wire([(1.4, 0), (2.4, 0)])
         if self.back: yield wire(self.back)
-        inside = mix((14, 28, 24), c, .4)
+        # on a board the body is dark and the edge glows; anywhere else it is as bright as any other part
+        inside, c = (mix((14, 28, 24), c, .4), c) if s.data == 'board' else (c, mix(c, WHITE, .4))
         yield from self.body(self.base, pose, inside)
         top = [(self.x + (x - self.x) * self.bevel, self.y + (y - self.y) * self.bevel) for x, y in self.base]
         lift = s.height + pose.lift if s.height + pose.lift > .5 else 0
