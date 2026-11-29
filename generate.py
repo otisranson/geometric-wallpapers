@@ -559,10 +559,15 @@ def colors_arg(v):
     c=[x.strip() for x in v.split(',')]
     if not all(re.fullmatch(r'#[0-9a-fA-F]{6}',x) for x in c): raise argparse.ArgumentTypeError("use hex colors, such as '#0f2027,#2c5364' (keep the quotes)")
     return c
+class Help(argparse.HelpFormatter):
+    """Keeps names such as hex-grid on one line."""
+    def _split_lines(self,text,width):
+        import textwrap
+        return textwrap.wrap(' '.join(text.split()),width,break_on_hyphens=False)
 def main():
     global W,H,SEED,COLORS,WILD,ANGLE,SHAPE
-    a=argparse.ArgumentParser(description='Procedurally generate geometric wallpapers.',epilog='With no options, redraws the standard set and contact sheet in the backgrounds folder next to this script.',allow_abbrev=False)
-    a.add_argument('-p','--pattern',action='append',metavar='NAME',help='pattern to draw; repeat or comma-separate for several (default: all)')
+    a=argparse.ArgumentParser(description='Procedurally generate geometric wallpapers.',epilog='With no options, redraws the standard set and contact sheet in the backgrounds folder next to this script.',allow_abbrev=False,formatter_class=Help)
+    a.add_argument('-p','--pattern',action='append',metavar='NAME',help='pattern to draw; repeat or comma-separate for several (default: all). Patterns: '+', '.join(NAMES))
     a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='image size (default: 2508x1174)')
     g=a.add_mutually_exclusive_group()
     g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of a pattern to draw. Nearby numbers are unrelated: 43 is not a small change from 42. Seeds change the random details; add --wild to change the layout too. Without --seed, --random or --wild, each pattern draws its standard version. To get a picture again, reuse the seed in its filename with the same pattern, size, scale, colors, --wild and --shape. Cannot be combined with --random')

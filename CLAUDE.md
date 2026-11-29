@@ -42,6 +42,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - Plain pictures must work without Pillow, `assets/` or `templates/`. `load_parts()` imports those only when needed.
 - `--ascii` exists in both scripts and works differently: `generate.py` draws the model, `animate.py` converts a finished picture.
 - `--layer` (up to three, back to front) gives each depth layer its own part. `Template.layers(n)` makes the slots: smaller, hazier copies with their own seeds, and openings in templates that cover the canvas. `slot.layer` 0 is the front. The circuits keep their own three layers, and `nord-peaks` shares out its rows.
+- `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
 
