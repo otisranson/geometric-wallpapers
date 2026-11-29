@@ -112,14 +112,55 @@ def hexes():
             f=max(0,min(1,((x/W,1-x/W,y/H,1-y/H)[side]+amp*math.sin((y if side<2 else x)/per)-cut)*gain)); c=grad(x,y,cols('#1d4ed8','#0e7490','#14b8a6','#84cc16','#facc15')); h=random.random()
             o.append(poly(P,mix('#0c1218',c,f*(.08+.55*h**pw)),mix('#16202a',c,f*.55),1.6))
     return o
-def circuit():
-    """Three layers of gates: the near one is raised and lit from the top left, the others sink out of focus behind it."""
-    seed(21); g,hotp=vary(34,20,66),vary(.3,.15,.5); near=gate_layer(g,hotp,0); far=gate_layer(g*.46,hotp*.8,2,g*.2); mid=gate_layer(g*.68,hotp*.9,1,g*.45)
+def deep(g,near,mid,far):
+    """Stack a raised layer (shadows, then shapes) over two that sink out of focus, with light from the top left."""
     grad_=lambda i,x,y,r,stops: f'<radialGradient id="{i}" gradientUnits="userSpaceOnUse" cx="{W*x:.1f}" cy="{H*y:.1f}" r="{max(W,H)*r:.1f}">'+''.join(f'<stop offset="{o}" stop-color="{c}" stop-opacity="{a}"/>' for o,c,a in stops)+'</radialGradient>'
     fill=lambda i: f'<rect width="{W}" height="{H}" fill="url(#{i})"/>'; pad=g*2
     blur=lambda i,r: f'<filter id="{i}" filterUnits="userSpaceOnUse" x="{-pad:.1f}" y="{-pad:.1f}" width="{W+2*pad:.1f}" height="{H+2*pad:.1f}"><feGaussianBlur stdDeviation="{r:.2f}"/></filter>'
     defs='<defs>'+grad_('lamp',.28,.1,.85,[(0,'#2b6a58',.5),(.45,'#143a31',.28),(1,'#08130f',0)])+grad_('haze',.5,.5,.8,[(0,'#08130f',.3),(1,'#030806',.55)])+grad_('edge',.45,.42,.66,[(0,'#000000',0),(.55,'#000000',.06),(1,'#000000',.62)])+blur('soft1',g*.045)+blur('soft2',g*.1)+blur('shade',g*.16)+'</defs>'
     return [defs,f'<rect width="{W}" height="{H}" fill="#050d0a"/>',fill('lamp'),'<g filter="url(#soft2)" opacity=".75">']+far[1]+['</g>',fill('haze'),'<g filter="url(#soft1)" opacity=".85">']+mid[1]+['</g>',fill('haze'),'<g filter="url(#shade)">']+near[0]+['</g>']+near[1]+[fill('edge')]
+def raised_wire(shadow,out,pts,c,w,lw,hot,lift,depth):
+    """A round wire: shadow, dark side, body, and a highlight along the top. Deep ones are flat."""
+    if hot: out.append(line(pts,c,10*lw,.14 if depth else .1))
+    if depth: out.append(line(pts,c,w*lw,.9)); return
+    if hot: out.append(line(pts,c,20*lw,.06))
+    shadow.append(line([(x+lift*.9*.55,y+lift*1.5*.55) for x,y in pts],'#000000',7*lw,.75)); out.append(line([(x+lw,y+1.5*lw) for x,y in pts],mix(c,'#000000',.62),5.4*lw)); out.append(line(pts,c,4.2*lw)); out.append(line([(x-.6*lw,y-.9*lw) for x,y in pts],mix(c,'#ffffff',.6 if hot else .28),1.2*lw,.85))
+def raised_via(shadow,x,y,c,lw,lift,depth,mask):
+    """A raised collar around a hole, in SHAPE if there is one."""
+    ring=(lambda r: at(x,y,r)) if SHAPE else (lambda r: [(x+a*r,y+b*r) for a,b in ngon(20)]); k=1.35 if SHAPE else 1
+    if depth: return poly(ring(6.5*lw*k),mask,c,3*lw)
+    shadow.append(poly([(a+lift*.9*.5,b+lift*1.5*.5) for a,b in ring(10*lw*k)],'#000000',op=.7)); o=poly([(a+lw,b+2*lw) for a,b in ring(9.4*lw*k)],mix(c,'#000000',.6))+poly(ring(9.4*lw*k),c)
+    return o+poly(ring(5.6*lw*k),'#010302')+line([(a+.7*lw,b+lw) for a,b in ring(5.6*lw*k)][10:19] if not SHAPE else ring(9.4*lw*k)[:2],mix(c,'#ffffff',.55),1.1*lw,.8)
+def circuit():
+    """Three layers of gates: the near one is raised and lit from the top left, the others sink out of focus behind it."""
+    seed(21); g,hotp=vary(34,20,66),vary(.3,.15,.5); near=gate_layer(g,hotp,0); far=gate_layer(g*.46,hotp*.8,2,g*.2); mid=gate_layer(g*.68,hotp*.9,1,g*.45)
+    return deep(g,near,mid,far)
+def traces():
+    """Board traces running between vias, raised over two deeper layers of the same."""
+    seed(21); g=vary(34,20,66); turn,hotp,far=vary(.16,.03,.42),vary(.13,.06,.4),int(vary(26,10,48))
+    near=trace_layer(g,turn,hotp,far,0); back=trace_layer(g*.5,turn,hotp*1.3,far,2,g*.2); mid=trace_layer(g*.7,turn,hotp*1.2,far,1,g*.45)
+    return deep(g,near,mid,back)
+def trace_layer(g,turn,hotp,far,depth,shift=0):
+    lw=g/34; lift=0 if depth else g*.3; fog=(0,.5,.72)[depth]; mask='#08130f'; hues=[mix(c,mask,fog) for c in cols('#39ff88','#22d3ee','#f5c542','#ff8a3d','#a78bfa')]; dim=mix('#2b6053',mask,fog*.8)
+    used=set(); shadow,under,over,lit=[],[],[],0; D=[(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1),(0,-1),(1,-1)]; nx,ny=int((W+shift)//g)+1,int((H+shift)//g)+1
+    for _ in range(round(1500*W*H/(2508*1174)*(34/g)**2)):
+        x,y=random.randrange(nx),random.randrange(ny)
+        if (x,y) in used: continue
+        d=random.choice([0,0,4,2,6]); path=[(x,y)]; mid=set()
+        for k in range(random.randint(5,far)):
+            if random.random()<turn: d=(d+random.choice([-1,1]))%8
+            n=(path[-1][0]+D[d][0],path[-1][1]+D[d][1]); a=path[-1]; m=(a[0]+n[0],a[1]+n[1],'m')
+            if n in used or n in path or m in used or not(0<=n[0]<nx and 0<=n[1]<ny): break
+            path.append(n); mid.add(m)
+        if len(path)<4: continue
+        used|=set(path)|mid; pts=[(a*g+8-shift,b*g+8-shift) for a,b in path]; hot=random.random()<hotp; c=dim
+        if hot: random.choice((0,1)); c=hues[lit*2%len(hues)]; lit+=1 # keeps the layout of the original two-color design
+        raised_wire(shadow,under,pts,c,2.6,lw,hot,lift,depth)
+        for x,y in (pts[0],pts[-1]):
+            if hot and not depth: # light spilling onto the board
+                for r,op in((30,.05),(20,.08)): under.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r*lw:.1f}" fill="{c}" fill-opacity="{op}"/>')
+            over.append(raised_via(shadow,x,y,c,lw,lift,depth,mask))
+    return shadow,under+over
 def gate_layer(g,hotp,depth,shift=0):
     """Logic gates wired together, output to input. A signal with no clear path dives into the board at a via and comes up elsewhere."""
     import heapq
@@ -127,16 +168,8 @@ def gate_layer(g,hotp,depth,shift=0):
     nx,ny=int(W//g)+1,int(H//g)+1; area=nx*ny; used=set(); under,over=[],[]; fog=(0,.5,.72)[depth]; mask,trace,silk='#08130f','#2b6053','#7d9c91'; shadow,tops=[],[]
     hues=[mix(c,mask,fog) for c in cols('#39ff88','#22d3ee','#f5c542','#ff8a3d','#a78bfa')]; trace,silk=mix(trace,mask,fog*.8),mix(silk,mask,fog)
     X=lambda n:(n[0]*g+8-shift,n[1]*g+8-shift); lift=0 if depth else g*.3; drop=lambda pts,k=1: [(x+lift*.9*k,y+lift*1.5*k) for x,y in pts]
-    def cable(pts,c,w,hot): # a round wire: shadow, dark side, body, and a highlight along the top
-        if hot: under.append(line(pts,c,10*lw,.14 if depth else .1))
-        if depth: under.append(line(pts,c,w*lw,.9)); return
-        if hot: under.append(line(pts,c,20*lw,.06))
-        shadow.append(line(drop(pts,.55),'#000000',7*lw,.75)); under.append(line([(x+lw,y+1.5*lw) for x,y in pts],mix(c,'#000000',.62),5.4*lw)); under.append(line(pts,c,4.2*lw)); under.append(line([(x-.6*lw,y-.9*lw) for x,y in pts],mix(c,'#ffffff',.6 if hot else .28),1.2*lw,.85))
-    def pad(n,c): # a via: a raised collar around a hole
-        x,y=X(n); ring=(lambda r: at(x,y,r)) if SHAPE else (lambda r: [(x+a*r,y+b*r) for a,b in ngon(20)]); k=1.35 if SHAPE else 1
-        if depth: return poly(ring(6.5*lw*k),mask,c,3*lw)
-        shadow.append(poly(drop(ring(10*lw*k),.5),'#000000',op=.7)); o=poly([(a+lw,b+2*lw) for a,b in ring(9.4*lw*k)],mix(c,'#000000',.6))+poly(ring(9.4*lw*k),c)
-        return o+poly(ring(5.6*lw*k),'#010302')+line([(a+.7*lw,b+lw) for a,b in ring(5.6*lw*k)][10:19] if not SHAPE else ring(9.4*lw*k)[:2],mix(c,'#ffffff',.55),1.1*lw,.8)
+    def cable(pts,c,w,hot): raised_wire(shadow,under,pts,c,w,lw,hot,lift,depth)
+    def pad(n,c): return raised_via(shadow,*X(n),c,lw,lift,depth,mask)
     def free(n): return 0<=n[0]<nx and 0<=n[1]<ny and n not in used
     # gates: five nodes long and three wide, inputs on one end and the output on the other
     nets,gates,inputs={},[],[] # nets: wire node -> gate it belongs to
@@ -326,7 +359,7 @@ def rain_columns():
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('ubuntu-triangles','#1a0f19',tri),
-('digital-rain','#020806',rain)]
+('digital-rain','#020806',rain),('circuit-traces','#08130f',traces)]
 NAMES=[p[0] for p in PATTERNS]
 def size_arg(v):
     m=re.fullmatch(r'(\d{1,5})[xX](\d{1,5})',v)
