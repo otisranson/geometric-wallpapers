@@ -5,15 +5,16 @@ Procedural wallpapers. The design: a template gives a base background and a list
 ## Layout
 
 - `generate.py`: the generator. Holds the original flat SVG patterns and the code that builds pictures from parts.
-- `assets/`: 20 atomic parts, one file each: eight polygons, six logic gates, cube, wire, arc, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
+- `assets/`: 21 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, wire, arc, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
 - `templates/`: nine layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
 - `animate.py`: turns a finished picture into ASCII art, a GIF or the live desktop. Independent of `generate.py`.
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
+- `examples.png`: the layers picture in the README.
 - `old/`: earlier versions, kept for reference.
 - `xfce/`: the live desktop launcher and its README.
 
-A new part or template file is picked up automatically. A new template also needs an entry in `PATTERNS` in `generate.py`, because `-p` only accepts those names.
+A new part file is picked up automatically. A new template also needs an entry in `PATTERNS` in `generate.py`, because `-p` only accepts those names.
 
 ## Commands
 
@@ -25,18 +26,22 @@ python3 generate.py -p hex-grid --model                          # its own parts
 python3 generate.py -p iso-cubes --gif                           # the 8-second loop
 python3 generate.py -p iso-cubes --ascii                         # drawn with characters
 python3 generate.py -p linux-triangles --terminal                # play it; Ctrl+C stops
+python3 generate.py -p iso-cubes --layer hexagon --layer star --layer cube   # depth, back to front
 python3 generate.py --parts                                      # list parts and roles
 ```
+
+`circuit` is both a part (`--layer circuit`) and a template (`-p circuit`, the board-wide layout).
 
 A *role* is one kind of place in a template. An asset that is not a path, put in a path role, is strung along the path.
 
 ## How it works
 
-- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal` or `--time`.
+- There are two drawing methods. Plain `generate.py` uses the original flat code. Parts are used only with `--asset`, `--model`, `--ascii`, `--gif`, `--terminal`, `--layer` or `--time`.
 - Plain commands must keep drawing the same pictures: the same pattern, seed and options always give the same wallpaper. Compare output before and after changing `generate.py`.
 - Template layouts follow the random stream of the flat patterns, so the order of random calls matters.
 - Plain pictures must work without Pillow, `assets/` or `templates/`. `load_parts()` imports those only when needed.
 - `--ascii` exists in both scripts and works differently: `generate.py` draws the model, `animate.py` converts a finished picture.
+- `--layer` (up to three, back to front) gives each depth layer its own part. `Template.layers(n)` makes the slots: smaller, hazier copies with their own seeds, and openings in templates that cover the canvas. `slot.layer` 0 is the front. The circuits keep their own three layers, and `nord-peaks` shares out its rows.
 
 ## Known issues
 
@@ -46,7 +51,12 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
 - `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
-- `README.md` does not mention building from parts yet.
+- `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
+- `--layer` on `nord-peaks`: diamonds and circles show gaps and dark notches along the ridges, and the first rows of each layer stand out most.
+- `--layer` with `--ascii`: no blur, so depth comes only from size and dimming.
+- `--layer` makes long file names.
+- `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
+- The `circuit` part is tiny and dim at normal scale (readable at about `--scale 4`), its wires vanish on `nord-peaks`, neighbors overlap a little, and it is slow (about 12 s for `linux-triangles` at 1300x608 with two layers).
 
 ## Working here
 

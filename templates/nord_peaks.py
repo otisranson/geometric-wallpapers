@@ -26,4 +26,14 @@ class NordPeaks(Template):
                 if i % 2 == 0: yield Slot(X(i), b + zig * .3, min(step * .88, sp * 1.1), 'triangle', color,
                                           corners=[(X(i), b - zig), (X(i + 1), b + zig), (X(i - 1), b + zig)], spark=k / n)
 
+    def layers(self, n):
+        """The rows already run from far to near, so share them out instead of copying them."""
+        if n == 1: return
+        rows = sum(s.role == 'ground' for s in self.slots); row = -1
+        for s in self.slots:
+            row += s.role == 'ground'
+            s.layer = n - 1 - min(n - 1, row * n // rows)
+            s.color = mix(s.color, self.ground, self.HAZE[s.layer] * .6)
+        self.deep, self.blur = self.h * .016, (.0016, .0036)
+
     def pose(self, s, t): return Pose(light=1 + .05 * math.sin(TAU * (s.y / self.h * 2 - t / LOOP)))

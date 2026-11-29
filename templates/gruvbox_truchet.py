@@ -4,6 +4,7 @@ from .base import *
 class GruvboxTruchet(Template):
     """Square tiles of quarter circles, each turned one of two ways."""
     name, background, seed, lean = 'gruvbox-truchet', '#1d2021', 33, 0
+    solid = False
     palette = ['#83a598', '#8ec07c', '#fabd2f', '#fe8019', '#fb4934']
 
     def layout(self):

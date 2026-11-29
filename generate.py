@@ -392,10 +392,11 @@ def beads(slot, size):
 
 class Scene:
     """A template whose slots have been filled with assets."""
-    def __init__(self, template, swaps):
+    def __init__(self, template, swaps, layers=None):
         self.t, self.items, pick = template, [], random.Random('mix')
+        roles = {s.role for s in template.slots}; main = 'main' if 'main' in roles else 'wire'
         for s in template.slots:
-            names = swaps.get(s.role) or [s.asset]
+            names = layers[s.layer] if layers and s.role == main and layers[s.layer] != ['own'] else swaps.get(s.role) or [s.asset]
             cls = ASSETS[pick.choice(names)]
             if s.path and not issubclass(cls, Run): self.items += [cls(b) for b in beads(s, max(s.width * 1.6, min(s.r, 9 * s.width) * .45))]
             else: self.items.append(cls(s))
@@ -427,21 +428,22 @@ def whole(c): return tuple(max(0, min(255, int(v))) for v in c)
 def picture(sc, time, size, smooth=2):
     t, W, H = sc.t, size[0] * smooth, size[1] * smooth
     k, img = W / t.w, sc.t.paint((W, H))
+    deepest = max((i.slot.layer for i in sc.items), default=0)
     for layer in sorted({i.slot.layer for i in sc.items}, reverse=True):
         shapes = list(sc.shapes(time, layer))
         soft = t.blur[layer - 1] * H if layer and layer <= len(t.blur) else 0
-        if t.shadows and not layer:          # what stands up casts a shadow, and what glows spills light
+        if t.shadows and not layer or t.deep:          # what stands up casts a shadow, and what glows spills light
             small = (W // 4, H // 4); f = k / 4
             dark, glow = Image.new('L', small, 0), Image.new('RGB', small, 0)
             dd, dg = ImageDraw.Draw(dark), ImageDraw.Draw(glow)
             for sh in shapes:
-                s = sh[-1]; o = s.height * .7
+                s = sh[-1]; o = s.height * .7 + t.deep * t.SIZE[layer] * (layer < deepest)
                 if sh[0] == 'line':
                     dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
-                    if s.glow: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
+                    if s.glow and t.shadows: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
                 else:
                     dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
-                    if s.glow: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
+                    if s.glow and t.shadows: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
             dark = dark.filter(ImageFilter.GaussianBlur(t.h * .004 * f)).resize((W, H)); glow = glow.filter(ImageFilter.GaussianBlur(t.h * .009 * f)).resize((W, H))
             img.paste(BLACK, (0, 0), dark); img = ImageChops.screen(img, glow)
         d = ImageDraw.Draw(img)
@@ -519,9 +521,18 @@ def build(a,v,names,out):
     th=1174/scale; tw=th*w/h # parts keep their size compared with the picture, whatever its size
     if tw*th>16384*8192: a.error('that is too many shapes to draw; use a larger --scale')
     if v.random: v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
-    scene=lambda n: Scene(TEMPLATES[n](tw,th,v.seed,v.colors),swaps[n])
+    if len(v.layer)>3: a.error('--layer: three layers at most')
+    layers=[[p.strip() for p in x.split(',')] for x in reversed(v.layer)] # front first, as slots count them
+    for l in layers:
+        for p in l:
+            if p not in ASSETS and l!=['own']: a.error(f'--layer: no asset "{p}" (there are: own, {", ".join(ASSETS)})')
+    if layers and any('=' not in x or x.startswith('main=') for x in v.asset): a.error('--layer names the parts itself; with it, use --asset only to swap another role, such as via=star')
+    def scene(n):
+        t=TEMPLATES[n](tw,th,v.seed,v.colors)
+        if layers: t.layers(len(layers))
+        return Scene(t,swaps[n],layers)
     if v.terminal: return play(scene(names[0]))
-    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+('-ascii' if v.ascii else '')+'-model.'+kind
+    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+('-ascii' if v.ascii else '')+'-model.'+kind
     jobs=[(n,os.path.join(out,n+tag)) for n in names]
     old=[p for _,p in jobs if os.path.exists(p)]
     if old and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
@@ -566,6 +577,7 @@ def main():
     b=a.add_argument_group('building from parts')
     b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
     b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
+    b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Back layers are smaller, dimmer and out of focus")
     b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
     m=b.add_mutually_exclusive_group()
     m.add_argument('--gif',action='store_true',help='build from parts and save the 8-second loop (default size: 960x450)')
@@ -585,7 +597,7 @@ def main():
     stock=len(sys.argv)==1
     here=os.path.dirname(os.path.realpath(__file__))
     out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
-    if v.asset or v.model or v.ascii or v.gif or v.terminal or v.time:
+    if v.asset or v.model or v.layer or v.ascii or v.gif or v.terminal or v.time:
         if v.wild: a.error('--wild and --shape do not work when building from parts yet')
         if v.terminal and len(names)!=1: a.error('--terminal plays one pattern; choose it with -p')
         return build(a,v,names,out)

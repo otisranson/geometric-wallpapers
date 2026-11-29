@@ -5,6 +5,7 @@ from assets.glyph import Glyph
 class DigitalRain(Template):
     """Falling columns, each brightest at its tip."""
     name, background, seed, lean = 'digital-rain', '#020806', 17, 0
+    solid = False
     palette = ['#00b894', '#00d95f', '#19ff7d', '#7dff5a', '#c6ff4d']
 
     def layout(self):

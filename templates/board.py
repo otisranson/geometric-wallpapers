@@ -30,6 +30,10 @@ class Board(Template):
         if not s.glow or s.layer: return Pose()
         return Pose(light=1 + .25 * math.sin(TAU * ((s.x + s.y) / 900 - 2 * t / LOOP)))
 
+    def layers(self, n):
+        """The layout already has three; keep the nearest n."""
+        self.slots = [s for s in self.slots if s.layer < n]
+
     def wire(self, pts, c, w, lw, hot, layer, lift, role='wire'):
         m = pts[len(pts) // 2]
         return Slot(m[0], m[1], lw * 12, 'wire', c, path=pts, width=w * lw, role=role, layer=layer, height=lift, glow=float(hot))
