@@ -57,7 +57,8 @@ To change the defaults, edit the `DEFAULTS` line in `xfce/ascii-wallpaper`. Erro
 | `--cell N` | Character cell width in pixels, 6 to 64. The font is about 1.6 times this: 7 is about 8 pt and 10 is about 12 pt at 96 DPI (default: 10) |
 | `--white N` | Fade the highlights to white, 0 (off) to 1 |
 | `--colors LIST` | Your own hex colors, comma-separated |
-| `--seed N`, `-r` | A specific variation, or a random one |
+| `--seed N` | Whole number, such as `42`, that picks which variation to animate, and how its characters move. Without it, `--random` or `--wild`, draws the standard version. The same seed and options give the same animation again |
+| `-r`, `--random` | A new variation every run. The seed it picks is printed, so you can reuse it with `--seed`. Can't be combined with `--seed` |
 | `-w`, `--wild` | Randomize the layout too |
 | `--scale N` | Shape size multiplier |
 | `--fps N` | Frames per second (default: 10) |

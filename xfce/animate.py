@@ -219,7 +219,7 @@ def main():
     a.add_argument('--cell',type=num(6,64,int),default=10,help='character cell width in pixels; the font is about 1.6 times this (default: 10)')
     a.add_argument('--white',type=num(0,1,float),default=0,metavar='N',help='fade the highlights to white, 0 (off, the default) to 1')
     a.add_argument('--colors',type=gen.colors_arg,metavar='LIST',help="hex colors, such as '#e0559a,#8e4585'")
-    g=a.add_mutually_exclusive_group(); g.add_argument('--seed',type=int); g.add_argument('-r','--random',action='store_true',help='pick a new seed and print it')
+    g=a.add_mutually_exclusive_group(); g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of the pattern to animate, and how its characters move. Nearby numbers are unrelated; add --wild to change the layout too. Without --seed, --random or --wild, draws the standard version. Reuse a seed with the same options to get the same animation again. Cannot be combined with --random'); g.add_argument('-r','--random',action='store_true',help='pick a new seed and print it')
     a.add_argument('-w','--wild',action='store_true',help='randomize the layout too'); a.add_argument('--scale',type=gen.scale_arg,default=1,help='shape size multiplier')
     a.add_argument('--fps',type=num(1,60,float),default=10); a.add_argument('--seconds',type=num(1,86400,float),help='stop after this long (GIF default: 4)')
     a.add_argument('--gif',metavar='FILE',help='save a GIF instead of running live'); a.add_argument('-s','--size',type=gen.size_arg,help='GIF size (default: 960x540)'); a.add_argument('-f','--force',action='store_true',help='overwrite the GIF')

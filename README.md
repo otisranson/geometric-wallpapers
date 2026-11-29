@@ -73,7 +73,7 @@ python3 backgrounds/generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1
 | `-r`, `--random` | A different variation every run. The seed it picks is printed and put in the filename |
 | `-w`, `--wild` | Also randomizes shape size, layout and color direction, for every pattern. Picks a random seed unless you give `--seed` |
 | `--shape SHAPE` | With `--wild`: keeps each pattern's layout style but builds it from this shape: `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star` or `circle` |
-| `--seed N` | A specific variation. The same seed and options draw the same image again |
+| `--seed N` | Whole number, such as `42`, that picks which variation to draw. Nearby numbers are unrelated: `43` is not a small change from `42`. Seeds change the random details; add `--wild` to change the layout too. Without `--seed`, `--random` or `--wild`, each pattern draws its standard version. To get a picture again, reuse the seed in its filename with the same pattern, size, scale, colors, `--wild` and `--shape`. Can't be combined with `--random` |
 | `--scale N` | Shape size multiplier, 0.25 to 20 |
 | `--colors LIST` | One or more hex colors, comma-separated. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
 | `-o`, `--out DIR` | Output folder (default: `./generated`) |

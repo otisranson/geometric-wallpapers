@@ -382,7 +382,7 @@ def main():
     a.add_argument('-p','--pattern',action='append',metavar='NAME',help='pattern to draw; repeat or comma-separate for several (default: all)')
     a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='image size (default: 2508x1174)')
     g=a.add_mutually_exclusive_group()
-    g.add_argument('--seed',type=int,help='draw variation number SEED; the same seed and options repeat the same image')
+    g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of a pattern to draw. Nearby numbers are unrelated: 43 is not a small change from 42. Seeds change the random details; add --wild to change the layout too. Without --seed, --random or --wild, each pattern draws its standard version. To get a picture again, reuse the seed in its filename with the same pattern, size, scale, colors, --wild and --shape. Cannot be combined with --random')
     g.add_argument('-r','--random',action='store_true',help='pick a new random seed each run; it is printed and put in the filename')
     a.add_argument('-w','--wild',action='store_true',help='also randomize shape size, layout and color direction; picks a random seed unless --seed is given')
     a.add_argument('--shape',choices=list(SHAPES),metavar='SHAPE',help='with --wild: build the patterns from this shape instead of their own. Shapes: '+', '.join(SHAPES))
