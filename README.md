@@ -39,9 +39,9 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 
 ## Templates
 
-![All ten templates](backgrounds/contact-sheet.png)
+![All eleven templates](backgrounds/contact-sheet.png)
 
-There are ten. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are eleven. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
@@ -54,7 +54,8 @@ There are ten. The options call them *patterns*, and you choose one with `-p`. T
 | [`linux-triangles`](backgrounds/07-linux-triangles.png) | Triangles from amber and orange to aubergine | `-p linux-triangles --seed 7` |
 | [`digital-rain`](backgrounds/08-digital-rain.png) | Columns of made-up glyphs raining in teal to lime | `-p digital-rain --seed 17` |
 | [`circuit-traces`](backgrounds/09-circuit-traces.png) | Circuit-board traces and vias with depth, some glowing in five colors | `-p circuit-traces --seed 21` |
-| [`spirals`](backgrounds/10-spirals.png) | Diamonds packed like the seeds of a sunflower, swirling from gold through pink to indigo | `-p spirals --seed 13` |
+| [`spirals`](backgrounds/10-spirals.png) | Fibonacci spirals that line up from the edges to the middle, from gold through pink to indigo | `-p spirals --seed 13` |
+| [`sunflower`](backgrounds/11-sunflower.png) | Diamonds packed like the seeds of a sunflower, in the colors of `spirals` | `-p sunflower --seed 13` |
 
 ## Use them
 
@@ -94,7 +95,7 @@ python3 generate.py -p linux-triangles
 # one template, variation 42
 python3 generate.py -p linux-triangles --seed 42
 
-# a new variation of all ten
+# a new variation of all eleven
 python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
@@ -120,7 +121,7 @@ These are for both ways of drawing, except `--wild` and `--shape`, which are fla
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all ten |
+| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all eleven |
 | `-l`, `--list` | List the templates |
 
 **How it varies**
@@ -191,7 +192,7 @@ python3 generate.py -p circuit-traces -a via=star
 | Polygons | `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star`, `circle` |
 | Logic gates | `and-gate`, `nand-gate`, `or-gate`, `nor-gate`, `xor-gate`, `not-gate` |
 | Circuit | `circuit` (a small circuit of gates, wires and vias), `via` |
-| Solids | `cube`, `slab`, `spiral` (a coil that turns in the `spirals` template) |
+| Solids | `cube`, `slab`, `spiral` (a coil that turns in the `spirals` and `sunflower` templates) |
 | Paths | `wire`, `arc` |
 | Text | `glyph` |
 
@@ -207,7 +208,7 @@ A role is one kind of place in a template. A part named on its own goes in `main
 | `circuit-traces` | `wire`, `via` |
 | `gruvbox-truchet` | `main` (the thick lines), `thin` |
 | `nord-peaks` | `main` (the peaks), `ground` |
-| the other six | `main` |
+| the other seven | `main` |
 
 A part that isn't a path, put in a path's place, is strung along it like beads.
 
@@ -239,7 +240,7 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 - A shape cut off by one edge has its missing piece at the opposite edge, so the two make one whole share.
 - A part that can't fill its cell, such as a star, stands on a tile that does. The tile and the part together are the share.
 - With layers, each share goes to one layer, so all the layers together still add up to 1.
-- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon`, `spirals` and the circuits get new layouts.
+- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon`, `spirals`, `sunflower` and the circuits get new layouts.
 
 | Template | One share is |
 |---|---|
@@ -251,7 +252,7 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 | `digital-rain` | a glyph's cell, with faint glyphs between the streams |
 | `circuit` | a gate's cell; the wires run between cells |
 | `circuit-traces` | a cell with one trace |
-| `spirals` | a cell with a coil, along one square spiral |
+| `spirals`, `sunflower` | a cell with a coil, along one square spiral |
 
 The shares are exact in the layout. A picture is made of whole pixels, so very small shares can differ slightly once drawn.
 
@@ -356,7 +357,7 @@ It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README
 |---|---|
 | [`generate.py`](generate.py) | The generator: the flat templates, and building from parts |
 | [`assets/`](assets/) | The parts, one file each |
-| [`templates/`](templates/) | The ten layouts that parts go into, one file each |
+| [`templates/`](templates/) | The eleven layouts that parts go into, one file each |
 | [`animate.py`](animate.py) | Turns a finished picture into text characters, moving, still or live |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |

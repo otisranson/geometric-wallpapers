@@ -358,6 +358,19 @@ def rain_columns():
             y=tip+random.randint(3,space)
     return o
 def spirals():
+    """Shapes turned by the golden angle, each a constant factor farther out. Two neighboring Fibonacci numbers
+    make two families of spirals that cross squarely, so the shapes line up edge to edge all the way to the middle."""
+    seed(13); cx,cy=W*random.uniform(.34,.66),H*random.uniform(.38,.62); far=math.hypot(max(cx,W-cx),max(cy,H-cy))*1.12; stops=cols('#ffd166','#ff7a18','#f107a3','#7b2ff7','#2b2a8c')
+    fib=[1,2,3,5,8,13,21,34,55]; n=WILD.choice([4,5,6,7]) if WILD else 6; a,b=fib[n],fib[n+1]; eye,gap,arms=vary(12,8,60),vary(.93,.8,.98),WILD.choice([1,2,3,5]) if WILD else 3
+    golden=math.pi*(3-math.sqrt(5)); near=lambda m: (m*golden+math.pi)%(2*math.pi)-math.pi; grow=math.sqrt(-near(a)*near(b)/(a*b)); spot=lambda q,t: (cx+eye*math.exp(q)*math.cos(t),cy+eye*math.exp(q)*math.sin(t))
+    o=[poly(at(cx,cy,eye*.8) if SHAPE else [(cx+x*eye*.8,cy+y*eye*.8) for x,y in SHAPES['circle']],stops[0])]; k=0
+    while eye*math.exp(grow*k)<far:
+        q,t,spark=grow*k,k*golden,random.random(); r=eye*math.exp(q); s=r*math.hypot(grow*a,near(a)); x,y=spot(q,t); arm=.5+.5*math.cos(2*math.pi*arms*(8*k%21)/21); k+=1
+        if not(-2*s<x<W+2*s and -2*s<y<H+2*s): continue
+        p=[spot(q+grow*(m*a+l*b)/2,t+(m*near(a)+l*near(b))/2) for m,l in((-1,-1),(1,-1),(1,1),(-1,1))]; mx,my=sum(c[0] for c in p)/4,sum(c[1] for c in p)/4
+        o.append(poly(at(x,y,s*.56,t+math.pi/2) if SHAPE else toward(p,mx,my,gap),mix('#0d0a1a',ramp(stops,(r/far)**.6),.16+.7*arm*(.55+.45*spark)+.14*spark)))
+    return o
+def sunflower():
     """A sunflower head: each shape is turned by the golden angle from the one before, and arms appear by themselves."""
     seed(13); cx,cy=W*random.uniform(.34,.66),H*random.uniform(.38,.62); far=math.hypot(max(cx,W-cx),max(cy,H-cy))+60; stops=cols('#ffd166','#ff7a18','#f107a3','#7b2ff7','#2b2a8c')
     size,grow,arms,fill=vary(14,8,24),vary(.6,.52,.66),WILD.choice([1,2,3,5]) if WILD else 3,vary(.72,.6,.85); golden=math.pi*(3-math.sqrt(5)); o=[]; k=1
@@ -370,7 +383,7 @@ def spirals():
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
-('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals)]
+('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
