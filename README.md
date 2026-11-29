@@ -39,9 +39,9 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 
 ## Templates
 
-![All eleven templates](backgrounds/contact-sheet.png)
+![All twelve templates](backgrounds/contact-sheet.png)
 
-There are eleven. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are twelve. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
@@ -56,6 +56,7 @@ There are eleven. The options call them *patterns*, and you choose one with `-p`
 | [`circuit-traces`](backgrounds/09-circuit-traces.png) | Circuit-board traces and vias with depth, some glowing in five colors | `-p circuit-traces --seed 21` |
 | [`spirals`](backgrounds/10-spirals.png) | Fibonacci spirals that line up from the edges to the middle, from gold through pink to indigo | `-p spirals --seed 13` |
 | [`sunflower`](backgrounds/11-sunflower.png) | Diamonds packed like the seeds of a sunflower, in the colors of `spirals` | `-p sunflower --seed 13` |
+| [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | `-p cymatics --seed 5` |
 
 ## Use them
 
@@ -95,7 +96,7 @@ python3 generate.py -p linux-triangles
 # one template, variation 42
 python3 generate.py -p linux-triangles --seed 42
 
-# a new variation of all eleven
+# a new variation of all twelve
 python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
@@ -121,7 +122,7 @@ These are for both ways of drawing, except `--wild` and `--shape`, which are fla
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all eleven |
+| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all twelve |
 | `-l`, `--list` | List the templates |
 
 **How it varies**
@@ -208,6 +209,7 @@ A role is one kind of place in a template. A part named on its own goes in `main
 | `circuit-traces` | `wire`, `via` |
 | `gruvbox-truchet` | `main` (the thick lines), `thin` |
 | `nord-peaks` | `main` (the peaks), `ground` |
+| `cymatics` | `main` (the grains), `plate` (the surface under them) |
 | the other seven | `main` |
 
 A part that isn't a path, put in a path's place, is strung along it like beads.
@@ -240,13 +242,13 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 - A shape cut off by one edge has its missing piece at the opposite edge, so the two make one whole share.
 - A part that can't fill its cell, such as a star, stands on a tile that does. The tile and the part together are the share.
 - With layers, each share goes to one layer, so all the layers together still add up to 1.
-- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon`, `spirals`, `sunflower` and the circuits get new layouts.
+- Tilting and lifting are off, so nothing covers its neighbor's share. `lowpoly-neon`, `spirals`, `sunflower`, `cymatics` and the circuits get new layouts.
 
 | Template | One share is |
 |---|---|
 | `linux-triangles`, `lowpoly-neon` | a triangle |
 | `iso-cubes` | a cube |
-| `hex-grid` | a hexagon |
+| `hex-grid`, `cymatics` | a hexagon |
 | `nord-peaks` | a row |
 | `gruvbox-truchet` | a square tile |
 | `digital-rain` | a glyph's cell, with faint glyphs between the streams |
@@ -357,7 +359,7 @@ It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README
 |---|---|
 | [`generate.py`](generate.py) | The generator: the flat templates, and building from parts |
 | [`assets/`](assets/) | The parts, one file each |
-| [`templates/`](templates/) | The eleven layouts that parts go into, one file each |
+| [`templates/`](templates/) | The twelve layouts that parts go into, one file each |
 | [`animate.py`](animate.py) | Turns a finished picture into text characters, moving, still or live |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |

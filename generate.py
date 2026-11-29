@@ -380,10 +380,46 @@ def sunflower():
         c=mix('#0d0a1a',ramp(stops,r/far),.16+.7*arm*(.55+.45*spark)+.14*spark); t=a+math.pi/2
         o.append(poly(at(x,y,s*fill,t) if SHAPE else [(x+(p*math.cos(t)-q*math.sin(t))*s*fill,y+(p*math.sin(t)+q*math.cos(t))*s*fill) for p,q in SHAPES['diamond']],c))
     return o
+def cymatics():
+    """A vibrating surface: a square metal plate or a round dish of water. Grains scattered over it slide until
+    they reach a line that stays still, the way sand does on a Chladni plate."""
+    seed(5); stops=cols('#fff3c4','#f6c667','#4fd1c5','#3b82f6','#312e81'); bg='#070b14'; cx,cy,far=W/2,H/2,math.hypot(W,H)/2; waves=[]
+    if random.random()<.5:
+        side=H*random.uniform(.8,1.1)*vary(1,.5,1.6)
+        for strength in (1,random.uniform(.25,.6)):
+            n,m=random.sample(range(2,10),2); sign=random.choice([-1,1]) # cos a * cos b is half of cos(a+b) + cos(a-b)
+            waves+=[(strength*s/2,math.pi*a/side,math.pi*b*q/side) for a,b,s in ((n,m,1),(m,n,sign)) for q in (1,-1)]
+    else:
+        fold,rate=random.choice([5,6,7,8,9,10,12]),2*math.pi/random.uniform(95,190)*vary(1,.6,1.5)
+        for strength,k,turn in ((1,rate,0),(random.uniform(.3,.9),rate*random.uniform(.38,.64),math.pi/fold)):
+            waves+=[(strength/fold*2,k*math.cos(a),k*math.sin(a)) for j in range(fold) for a in [2*math.pi*j/fold+turn-math.pi/2]]
+    top=sum(abs(s) for s,*_ in waves); quick=max(math.hypot(a,b) for _,a,b in waves); g,fat=vary(13,9,24),vary(1,.7,1.3); grid={}; o=[]
+    def field(x,y):
+        f=gx=gy=0
+        for s,a,b in waves: v=a*(x-cx)+b*(y-cy); n=s*math.sin(v); f+=s*math.cos(v); gx-=a*n; gy-=b*n
+        return f,gx,gy
+    out=lambda x,y: math.hypot(x-cx,y-cy)/far; dx,dy=24*math.sqrt(3),36
+    for j in range(-1,int(H/dy)+2):
+        for i in range(-1,int(W/dx)+2):
+            x,y=(i+j%2/2)*dx,j*dy; f=abs(field(x,y)[0])/top; o.append(poly([(x+23.2*a,y+23.2*b) for a,b in SHAPES['hexagon']],mix(bg,ramp(stops,.25+.75*out(x,y)),.04+.5*f)))
+    for j in range(int(H/g)+2):
+        for i in range(int(W/g)+2):
+            x,y=(i+random.random()-.5)*g,(j+random.random()-.5)*g; spark=random.random()
+            for _ in range(7): # slide straight toward the nearest still line
+                f,gx,gy=field(x,y); d=gx*gx+gy*gy+1e-12; k=f/d; far_=abs(k)*math.sqrt(d)
+                if far_>g*2: k*=g*2/far_
+                x,y=x-k*gx,y-k*gy
+            f,gx,gy=field(x,y)
+            if abs(f)>.02*top or not(-g<x<W+g and -g<y<H+g): continue
+            size=g*(.62+1.1*min(1,math.hypot(gx,gy)/(top*quick)*1.6))/2; c,l=int(x//g),int(y//g)
+            if any(math.hypot(x-a,y-b)<g*.82 for u in(-1,0,1) for v in(-1,0,1) for a,b in grid.get((c+u,l+v),())): continue
+            grid.setdefault((c,l),[]).append((x,y)); p=at(x,y,size*fat,math.atan2(gy,gx)) if SHAPE else [(x+a*size*fat,y+b*size*fat) for a,b in SHAPES['circle']]
+            o.append(poly(p,mix(bg,ramp(stops,out(x,y)),.5+.5*spark)))
+    return o
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
-('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower)]
+('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.

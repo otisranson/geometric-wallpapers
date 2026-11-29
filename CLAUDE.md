@@ -6,7 +6,7 @@ Procedural wallpapers. The design: a template gives a base background and a list
 
 - `generate.py`: the generator. Holds the original flat SVG patterns and the code that builds pictures from parts.
 - `assets/`: 22 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, spiral, wire, arc, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
-- `templates/`: eleven layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
+- `templates/`: twelve layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
 - `animate.py`: turns a finished picture into ASCII art, a GIF or the live desktop. Independent of `generate.py`.
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
@@ -46,6 +46,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--proportional` divides the picture into x equal shares, 1/x each, adding up to 1. Each template's `even()` yields slots with a `cell` id and exact `corners`; a cell cut by an edge has its other piece, same id, at the opposite edge. Lean, pitch and lift are off, so a part covers only its own cell. A part that does not fit the cell's shape stands on a tile that does (`fit()` in `generate.py`). With layers, each cell goes to exactly one layer (`share_out`), in equal numbers. In `nord-peaks` a share is a row, in `circuit` a gate's cell.
 - An asset with a `span` (the `circuit` part) is too big for one place: `spread()` in `generate.py` keeps the most colorful places that have room and drops the rest, except with `--proportional`. A gate slot with `data='board'` (the `circuit` template) keeps the dark body; elsewhere gates are as bright as other parts.
 - `spirals`: part k is turned k golden angles and is a constant factor farther out than part k-1. Two neighboring Fibonacci numbers (21 and 34) give two families of spirals, and `weave()` picks the growth at which they cross at 90 degrees, so the cells share corners all the way in. The flat version repeats the same math. `sunflower` is the earlier version, with parts closer to one size; it inherits `even()` and `pose()` from `Spirals`.
+- `cymatics`: `sound()` makes a standing wave, as a sum of cosines, for a square Chladni plate or a round water dish. Grains start on a shaken grid, take seven Newton steps to the nearest still line (where the wave is 0), and are dropped if too close to another. With layers, only the deepest keeps the `plate` hexagons. The flat version repeats the same math, in the same random order.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Known issues
@@ -53,6 +54,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--wild` and `--shape` do not work when building from parts.
 - Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
 - Terminal playback is slow (2 to 4 frames a second at 140x44) for `circuit-traces`, `circuit` and `linux-triangles`.
+- `cymatics` is the slowest in the terminal (about 0.5 frames a second at 140x44), because it has over 5,000 parts. The `circuit` part spreads too far apart there to show the figure, and `--proportional` cells are too coarse for fine figures.
 - `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
 - `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
 - `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
