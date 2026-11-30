@@ -16,10 +16,11 @@ def mix(a,b,t):
 def ramp(stops,t):
     if len(stops)==1: return stops[0]
     t=max(0,min(.9999,t))*(len(stops)-1); i=int(t); return mix(stops[i],stops[i+1],t-i)
-def grad(x,y,stops):
+def along(x,y):
     if ANGLE is not None:
-        c,n=math.cos(ANGLE),math.sin(ANGLE); return ramp(stops,((x/W-.5)*c+(y/H-.5)*n)/(abs(c)+abs(n))+.5)
-    return ramp(stops,x/W*.7+y/H*.3)
+        c,n=math.cos(ANGLE),math.sin(ANGLE); return ((x/W-.5)*c+(y/H-.5)*n)/(abs(c)+abs(n))+.5
+    return x/W*.7+y/H*.3
+def grad(x,y,stops): return ramp(stops,along(x,y))
 def poly(pts,fill='none',st='none',w=1,op=1):
     return f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x,y in pts)}" fill="{fill}" stroke="{st}" stroke-width="{w}"{"" if op==1 else f' fill-opacity="{op:.2f}" stroke-opacity="{op:.2f}"'} stroke-linejoin="round"/>'
 def line(pts,st,w,op=1):
@@ -99,19 +100,32 @@ def cubes():
             b=mix(base,acc,lit)
             for q,(n,t) in zip([(P[5],P[0],P[1],C),(P[1],P[2],P[3],C),(P[3],P[4],P[5],C)],[('#ffffff',.09),('#000000',.22),('#000000',.42)]): o.append(poly(q,mix(b,n,t),'#0b0d14',1.5))
     return o
+def even_light(fade,stops):
+    """A gradient that gives each color an equal share of the light the fade lets through. templates/hex_grid.py repeats this."""
+    bins=[0.0]*200; sums=[0.0]; n=len(stops)
+    for i in range(100):
+        for j in range(50): x,y=(i+.5)/100*W,(j+.5)/50*H; bins[min(199,int(along(x,y)*200))]+=fade(x,y)
+    total=sum(bins) or 1
+    for b in bins: sums.append(sums[-1]+b/total)
+    def color(x,y):
+        d=max(0,min(199.999,along(x,y)*200)); k=int(d)
+        return ramp(stops,((sums[k]+(sums[k+1]-sums[k])*(d-k))*n-.5)/max(1,n-1))
+    return color
 def hexes():
     seed(9); r=vary(52,22,105); gap=vary(5/52,.03,.2)*r if WILD else 5; per,amp,cut,gain,pw=vary(170,80,420),vary(.25,.05,.45),vary(.35,.1,.5),vary(1.4,1,2.2),vary(3,1.2,4); side=WILD.randrange(4) if WILD else 0; o=[]; dx=r*math.sqrt(3)
+    fade=lambda x,y: max(0,min(1,((x/W,1-x/W,y/H,1-y/H)[side]+amp*math.sin((y if side<2 else x)/per)-cut)*gain))
+    tint=even_light(fade,COLORS) if COLORS else lambda x,y: grad(x,y,cols('#1d4ed8','#0e7490','#14b8a6','#84cc16','#facc15'))
     if SHAPE:
         s=r*1.612; inset=1-gap/(r*.866)
         for x,y,P in cells(s):
-            f=max(0,min(1,((x/W,1-x/W,y/H,1-y/H)[side]+amp*math.sin((y if side<2 else x)/per)-cut)*gain)); c=grad(x,y,cols('#1d4ed8','#0e7490','#14b8a6','#84cc16','#facc15')); h=random.random()
-            o.append(poly(toward(P,x,y,inset),mix('#0c1218',c,f*(.08+.55*h**pw)),mix('#16202a',c,f*.55),1.6))
+            f,h=fade(x,y),random.random(); c=tint(x,y)
+            o.append(poly(toward(P,x,y,inset),mix('#0c1218',c,f*(.45+.5*h**(pw/3) if COLORS else .08+.55*h**pw)),mix('#16202a',c,f*(.95 if COLORS else .55)),1.6))
         return o
     for j in range(-1,int(H/(1.5*r))+2):
         for i in range(-1,int(W/dx)+2):
             x=i*dx+(j%2)*dx/2;y=j*1.5*r; P=[(x+(r-gap)*math.sin(k*math.pi/3),y-(r-gap)*math.cos(k*math.pi/3)) for k in range(6)]
-            f=max(0,min(1,((x/W,1-x/W,y/H,1-y/H)[side]+amp*math.sin((y if side<2 else x)/per)-cut)*gain)); c=grad(x,y,cols('#1d4ed8','#0e7490','#14b8a6','#84cc16','#facc15')); h=random.random()
-            o.append(poly(P,mix('#0c1218',c,f*(.08+.55*h**pw)),mix('#16202a',c,f*.55),1.6))
+            f,h=fade(x,y),random.random(); c=tint(x,y)
+            o.append(poly(P,mix('#0c1218',c,f*(.45+.5*h**(pw/3) if COLORS else .08+.55*h**pw)),mix('#16202a',c,f*(.95 if COLORS else .55)),1.6))
     return o
 def deep(g,near,mid,far):
     """Stack a raised layer (shadows, then shapes) over two that sink out of focus, with light from the top left."""
@@ -519,6 +533,7 @@ class Scene:
                 if not (-m < x < t.w + m and -m < y < t.h + m): continue
             pose = t.pose(s, time)
             if s.move: pose.light *= 1 + .3 * s.move * math.sin(4 * math.pi * time / LOOP)
+            if t.flat: pose.lift = pose.tx = pose.ty = 0
             if t.share: pose.lift = 0        # nothing may move out of its cell
             now, (last, out) = (pose.lift, pose.tx, pose.ty, pose.light, pose.turn), kept.get(k, (None, None))
             if now != last:
@@ -527,6 +542,9 @@ class Scene:
                     q = [(x, y - z * lean) for x, y, z in pts] if flat else [self.project(p) for p in pts]
                     if kind == 'face' and not b and area(q) <= 0: continue        # a side facing away
                     out.append((kind, q, a, b, s))
+                if t.flat and s.edge and hasattr(item, 'base') and s.role not in ('tile', 'ground'):
+                    ring = [self.project((x, y, 0)) for x, y in item.base]
+                    out.append(('line', ring + ring[:2], 1.6 * t.SIZE[s.layer], tuple(v * pose.light for v in s.edge), s))
                 kept[k] = now, out
             yield from out
 
@@ -687,6 +705,7 @@ def build(a,v,names,out):
             t.proportional(); print(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each',file=sys.stderr)
         if layers: t.layers(len(layers))
         if v.cymatics is not None and not own: t.vibrate(v.cymatics)
+        if layers: t.flatten()
         return Scene(t,swaps[n],layers)
     if v.terminal: return play(scene(names[0]))
     tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+(f'-cymatics{v.cymatics}' if v.cymatics is not None else '')+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.'+kind
@@ -739,7 +758,7 @@ def main():
     b=a.add_argument_group('building from parts')
     b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
     b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
-    b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Back layers are smaller, dimmer and out of focus")
+    b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Shapes are drawn flat. Back layers are smaller, dimmer and out of focus")
     b.add_argument('--cymatics',type=int,nargs='?',const=5,metavar='SOUND',help='build from parts and make the pattern vibrate: parts on the still lines of a standing wave light up and rise. SOUND is a whole number that picks the wave (default: 5), separate from --seed')
     b.add_argument('--proportional',action='store_true',help='build from parts, dividing the picture into x equal shares: every part gets exactly 1/x, and together they add up to 1')
     b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')

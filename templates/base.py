@@ -23,6 +23,7 @@ class Template:
         self.slots = list(self.layout())
 
     back_role, back_dim = 'tile', .55        # the tile behind a part that does not fill its cell; tiles lie under everything
+    flat = False                             # with --layer: parts lie flat, without sides
     share = 0                                # with --proportional: x, where every part is 1/x of the picture
 
     def layout(self): raise NotImplementedError
@@ -51,6 +52,7 @@ class Template:
                 d = min(.9999, math.hypot(s.x - cx, s.y - cy) / far) * (len(bright) - 1)
                 hot = mix(mix(bright[int(d)], bright[min(int(d) + 1, len(bright) - 1)], d % 1), WHITE, .2)
                 s.color, s.move = mix(mix(self.ground, s.color, .6), hot, still * .85), min(1, abs(f) / top * 1.6)
+                s.edge = s.edge and mix(mix(self.ground, s.edge, .6), hot, still * .85)
                 s.glow, s.height = max(s.glow * .5, still), s.height * (.7 + .6 * still)
                 out.append(s)
         self.slots = out
@@ -120,8 +122,15 @@ class Template:
         for s in self.slots:
             s.layer = layer.get(s.cell, 0)
             s.color = mix(s.color, self.ground, self.HAZE[s.layer])
+            s.edge = s.edge and mix(s.edge, self.ground, self.HAZE[s.layer])
         self.slots.sort(key=lambda s: -s.layer)
         self.deep, self.blur = self.h * .016, self.blur or (.0016, .0036)
+
+    # ---- flat shapes, for --layer ----
+    def flatten(self):
+        """Nothing stands up, leans or tilts. Layers keep their shadows, size, haze and blur."""
+        self.flat, self.lean, self.pitch = True, 0, 0
+        for s in self.slots: s.height = 0
 
     # ---- depth, for --layer ----
     SIZE, HAZE = (1, .72, .5), (0, .38, .62)  # per layer, near to far: scale, and how much fades into the ground
@@ -147,6 +156,7 @@ class Template:
         s.x, s.y, s.r, s.height, s.width, s.layer = s.x * z, s.y * z, s.r * z, s.height * z, s.width * z, k
         s.corners, s.path, s.unit = pts(s.corners), pts(s.path), s.unit and s.unit * z
         s.color = mix(s.color, self.ground, self.HAZE[k])
+        s.edge = s.edge and mix(s.edge, self.ground, self.HAZE[k])
         return s
 
     def openings(self, rng, keep):

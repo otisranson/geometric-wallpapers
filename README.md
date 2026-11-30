@@ -141,7 +141,7 @@ Without `--seed`, `--random` or `--wild`, each template draws its standard versi
 
 | Option | What it does |
 |---|---|
-| `--colors LIST` | One or more hex colors, comma-separated and in quotes. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
+| `--colors LIST` | One or more hex colors, comma-separated and in quotes. Dark backgrounds mostly stay. `hex-grid` keeps its fade and gives each color an equal share of what is lit. `nord-peaks` needs at least two to show its layers |
 | `-s`, `--size WxH` | Image size, 64 to 16384 per side (default: 2508x1174) |
 | `--scale N` | Shape size multiplier, 0.25 to 20 (default: 1). Very large images with a small scale can be slow |
 
@@ -226,7 +226,7 @@ python3 generate.py -p hex-grid --layer triangle --layer cube --layer hexagon
 python3 generate.py -p circuit --layer star --layer hexagon --layer own
 ```
 
-A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-p`. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
+A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-p`. Shapes in layers are drawn flat, without raised sides. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
 
 The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers.
 
