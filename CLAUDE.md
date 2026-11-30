@@ -56,6 +56,14 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 
 Stopped here on 2026-11-29. Every planned feature is in: parts, layers, proportional, cymatics, spirals and sunflower. Done from the bug list: dim gates, the `circuit` part's size, speed, and the `glyph` crash. After that fix, 1,474 combinations drew without errors: every part in every role of every template, and every part with layers, proportional, both, or `--cymatics`. Drawing without errors does not mean looking good. The `old/` folder of earlier versions was removed; commit `ae69888` is the last one that has it. What is left is listed below.
 
+## To check
+
+Check all twelve templates, by looking at the pictures, not only for errors. Noted 2026-11-30, after `290462d`:
+
+- `--colors`: does every color passed show up, flat, with `--model` and with `--layer`? Only `hex-grid` has been checked and fixed. The rule: if `--colors` is passed, use that palette and keep the template's fade; if not, use the template's default colors.
+- `--layer`, now flat: all twelve were viewed once, small, with `own` parts and default colors. Not yet judged: other parts, `--proportional`, `--cymatics`, `--ascii`, `--gif` and `--terminal` with layers.
+- Seen so far with flat layers: the deepest layer nearly disappears on the dark side of `hex-grid`, and behind cubes over stars on `iso-cubes`. Dark shadow shows around middle-layer parts that do not fill their cells. Only `hex-grid` sets outlines (`slot.edge`).
+
 ## Left to fix
 
 In order of work, next one first:
