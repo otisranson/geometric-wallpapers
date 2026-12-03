@@ -45,6 +45,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--ascii` exists in both scripts and works differently: `generate.py` draws the model, `animate.py` converts a finished picture.
 - `--layer` (up to three, back to front) gives each depth layer its own part. `Template.layers(n)` makes the slots: smaller, hazier copies with their own seeds, and openings in templates that cover the canvas. `slot.layer` 0 is the front. `Template.flatten()` then makes every part flat (no height, lean, tilt or lift; `slot.edge`, set only by `hex-grid`, is the outline). Without `--layer`, parts stay 3D. The circuits keep their own three layers, and `nord-peaks` shares out its rows.
 - `--proportional` divides the picture into x equal shares, 1/x each, adding up to 1. Each template's `even()` yields slots with a `cell` id and exact `corners`; a cell cut by an edge has its other piece, same id, at the opposite edge. Lean, pitch and lift are off, so a part covers only its own cell. A part that does not fit the cell's shape stands on a tile that does (`fit()` in `generate.py`). With layers, each cell goes to exactly one layer (`share_out`), in equal numbers. In `nord-peaks` a share is a row, in `circuit` a gate's cell.
+- Gaps: a template that hands out exact cells (`corners`) covers the picture. A part that does not fill its cell (`fills()` in `generate.py`) stands on a dimmer tile of the cell, made by `tile()`, so the cells still cover the picture. Without `--proportional` the part keeps its size and may overlap its neighbors. With it, `fit()` also shrinks the part into the cell. `iso-cubes` gives its honeycomb cells for this; the cube itself ignores them. `sunflower`, `gruvbox-truchet`, `digital-rain`, `cymatics` grains and the circuits have no cells, and their gaps are part of the look.
 - An asset with a `span` (the `circuit` part) is too big for one place: `spread()` in `generate.py` keeps the most colorful places that have room and drops the rest, except with `--proportional`. A gate slot with `data='board'` (the `circuit` template) keeps the dark body; elsewhere gates are as bright as other parts.
 - `spirals`: part k is turned k golden angles and is a constant factor farther out than part k-1. Two neighboring Fibonacci numbers (21 and 34) give two families of spirals, and `weave()` picks the growth at which they cross at 90 degrees, so the cells share corners all the way in. The flat version repeats the same math. `sunflower` is the earlier version, with parts closer to one size; it inherits `even()` and `pose()` from `Spirals`.
 - `cymatics`: `sound()` makes a standing wave, as a sum of cosines, for a square Chladni plate or a round water dish. Grains start on a shaken grid, take seven Newton steps to the nearest still line (where the wave is 0), and are dropped if too close to another. With layers, only the deepest keeps the `plate` hexagons. The flat version repeats the same math, in the same random order.
@@ -68,20 +69,19 @@ Check all twelve templates, by looking at the pictures, not only for errors. Not
 
 In order of work, next one first:
 
-1. Parts that cannot tile leave gaps, such as stars in `lowpoly-neon`.
-2. `--layer` on `nord-peaks`: diamonds and circles show gaps and dark notches along the ridges, and the first rows of each layer stand out most.
-3. `--proportional` on `nord-peaks` looks flat with other parts. On `spirals` and `sunflower` it looks like nested rectangles, because `even()` is a square spiral.
-4. `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
-5. `--proportional` on `circuit-traces` is sparse.
-6. `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
-7. `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
-8. The `circuit` part is small with `--proportional`, crowded on the `circuit` template, cut into by the next row on `nord-peaks`, too spread out to show the figure on `cymatics`, and overlaps the other parts in a mix.
-9. On `cymatics`, `--proportional` cells are too coarse for fine figures.
-10. `--wild` and `--shape` do not work when building from parts.
-11. `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
-12. `--layer` makes long file names.
-13. `nord-peaks` barely changes with the seed.
-14. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
+1. `--layer` on `nord-peaks`: diamonds and circles show gaps and dark notches along the ridges, and the first rows of each layer stand out most.
+2. `--proportional` on `nord-peaks` looks flat with other parts. On `spirals` and `sunflower` it looks like nested rectangles, because `even()` is a square spiral.
+3. `--layer`: back layers barely show on `digital-rain` and `circuit-traces`.
+4. `--proportional` on `circuit-traces` is sparse.
+5. `--ascii` on `circuit` is cluttered, because the back layers are drawn too.
+6. `--cymatics` is faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, rough on coarse templates such as `lowpoly-neon`, and leaves small seams where it cuts wires.
+7. The `circuit` part is small with `--proportional`, crowded on the `circuit` template, cut into by the next row on `nord-peaks`, too spread out to show the figure on `cymatics`, and overlaps the other parts in a mix.
+8. On `cymatics`, `--proportional` cells are too coarse for fine figures.
+9. `--wild` and `--shape` do not work when building from parts.
+10. `-p` accepts only the names in `PATTERNS`, so a new template file is not picked up by itself.
+11. `--layer` makes long file names.
+12. `nord-peaks` barely changes with the seed.
+13. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
 
 ## Limits to leave alone
 

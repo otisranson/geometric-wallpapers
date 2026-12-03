@@ -464,10 +464,20 @@ def beads(slot, size):
             yield s
         run += d
 
+def fills(slot, cls):
+    """Whether this part covers the slot's cell exactly, so nothing shows around it."""
+    n = len(slot.corners)
+    return cls.name == 'slab' or getattr(cls, 'fills', False) and len(cls.outline) == n or cls.name == 'cube' and n == 6
+
+def tile(slot, template):
+    """A plain, dimmer copy of the cell, for a part that does not fill it to stand on."""
+    back = copy.copy(slot); back.role, back.color, back.height, back.glow = template.back_role, mix_to(slot.color, template.ground, template.back_dim), 0, 0.0
+    return back
+
 def fit(slot, cls):
     """The slot, resized so this part stays inside the cell. None if the part fills the cell exactly."""
     c, n = slot.corners, len(slot.corners)
-    if cls.name == 'slab' or getattr(cls, 'fills', False) and len(cls.outline) == n or cls.name == 'cube' and n == 6: return None
+    if fills(slot, cls): return None
     x, y = (sum(v) / n for v in zip(*c)); edges = []
     for (ax, ay), (bx, by) in zip(c, c[1:] + c[:1]):
         d = math.hypot(bx - ax, by - ay); nx, ny = (by - ay) / d, (ax - bx) / d
@@ -503,13 +513,14 @@ class Scene:
         chosen = []
         for s in template.slots:
             names = layers[s.layer] if layers and s.role == main and layers[s.layer] != ['own'] else swaps.get(s.role) or [s.asset]
-            chosen.append((s, ASSETS[pick.choice(names)]))
+            cls = ASSETS[pick.choice(names)]
+            # a part that does not fill its cell stands on a tile that does, so the cells still cover the picture
+            if not template.share and s.corners and not fills(s, cls): chosen.append((tile(s, template), ASSETS['slab']))
+            chosen.append((s, cls))
         if not template.share: chosen = spread(chosen, template)
         for s, cls in chosen:
             small = template.share and s.cell is not None and s.corners and fit(s, cls)
-            if small: # a part of another shape stands on a tile that is exactly the cell
-                back = copy.copy(s); back.role, back.color, back.height, back.glow = template.back_role, mix_to(s.color, template.ground, template.back_dim), 0, 0.0
-                self.items += [ASSETS['slab'](back), cls(small)]
+            if small: self.items += [ASSETS['slab'](tile(s, template)), cls(small)]   # with equal shares, the part shrinks to fit too
             elif s.path and not issubclass(cls, Run): self.items += [cls(b) for b in beads(s, max(s.width * 1.6, min(s.r, 9 * s.width) * .45))]
             else: self.items.append(cls(s))
         w, a = template.w, math.radians(template.pitch)

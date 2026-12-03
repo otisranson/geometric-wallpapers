@@ -18,7 +18,8 @@ class IsoCubes(Template):
                 acc = self.rng.choice(self.stops)
                 lit = h < .09 * f * 2
                 color = mix(mix(self.DARK[int(t)], self.DARK[int(t) + 1], t % 1), acc, .75 if lit else .06 * h)
-                yield Slot(x, y, r, 'cube', color, height=r * .3, glow=float(lit), spark=h)
+                yield Slot(x, y, r, 'cube', color, height=r * .3, glow=float(lit), spark=h,
+                           corners=[(x + r * a, y + r * b) for a, b in regular(6)])     # the honeycomb cell, for parts that do not fill it
 
     def even(self):
         pick = {}

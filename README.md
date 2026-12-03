@@ -329,7 +329,7 @@ iso-cubes-2508x1174-layer-hexagon-layer-star-layer-cube-cymatics2-model.png
 Building from parts is new and still being worked on:
 
 - The `circuit` part takes the room of several places, so it's spaced out. With `--proportional` it has to fit one share, so it's small: try `--scale 3`.
-- Parts that can't tile, such as stars, leave gaps in templates that cover the picture.
+- In templates that cover the picture, a part that doesn't fill its cell, such as a star, stands on a dimmer tile of the cell. `sunflower` has no cells, so other parts leave gaps there.
 - In the terminal, the first seconds are choppy while the loop's frames are drawn, longest with `cymatics`.
 - `--cymatics` shows best on `hex-grid`, `iso-cubes`, `linux-triangles` and `sunflower`. It's faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, and fine figures need small parts: try `--scale .5`.
 - With `--proportional`, `nord-peaks` looks flat with other parts, `circuit-traces` is sparse, and `spirals` and `sunflower` look like nested rectangles.
