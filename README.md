@@ -228,7 +228,7 @@ python3 generate.py -p circuit --layer star --layer hexagon --layer own
 
 A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-p`. Shapes in layers are drawn flat, without raised sides. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
 
-The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers.
+The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers. They are one landscape, so they fade evenly from back to front, with no shadow or change in brightness where one layer meets the next.
 
 ### Cymatics
 

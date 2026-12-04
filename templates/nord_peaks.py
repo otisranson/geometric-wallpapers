@@ -42,13 +42,17 @@ class NordPeaks(Template):
                 if k: yield self.put(Slot(x, b + zig / 3, step * .88, 'triangle', color, corners=[(x, b - zig), (x + step, b + zig), (x - step, b + zig)], spark=k / n), k)
 
     def layers(self, n):
-        """The rows already run from far to near, so share them out instead of copying them."""
+        """The rows already run from far to near, so share them out instead of copying them.
+        They are one landscape, so the haze fades row by row, with no step where one layer meets the next, and
+        no layer casts a shadow on the one behind: it would show through the gaps between the peaks."""
         if n == 1: return
         rows = sum(s.role == 'ground' for s in self.slots); row = -1
         for s in self.slots:
             row += s.role == 'ground'
             s.layer = n - 1 - min(n - 1, row * n // rows)
-            s.color = mix(s.color, self.ground, self.HAZE[s.layer] * .6)
-        self.deep, self.blur = self.h * .016, (.0016, .0036)
+            c = mix(s.color, self.ground, self.HAZE[n - 1] * .6 * (1 - row / max(1, rows - 1)))
+            # each back layer is blended 15% into the ground once for every layer drawn after it: undo that here
+            s.color = tuple(max(0, min(255, g + (v - g) / .85 ** s.layer)) for v, g in zip(c, self.ground))
+        self.deep, self.blur = 0.0, (.0016, .0036)
 
     def pose(self, s, t): return Pose(light=1 + .05 * math.sin(TAU * (s.y / self.h * 2 - t / LOOP)))
