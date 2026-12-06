@@ -1,10 +1,6 @@
 # Geometric Wallpapers
 
-**A procedural wallpaper generator for the Linux desktop.** Every picture is code: a template lays out the design, and small modeled parts such as triangles, cubes, wires and logic gates fill it. Any part can go in any template, stacked in up to three layers of depth. Save it as a picture or an animated GIF, draw it in text characters, play it in a terminal or run it live on your desktop.
-
-[![Screen recording of the animated ASCII linux-triangles wallpaper on an XFCE desktop](xfce/animation.gif)](xfce/README.md)
-
-*The [animated ASCII version](xfce/README.md) of `linux-triangles`, recorded before the palettes were extended to five colors. Below, the still it's drawn from.*
+**A procedural wallpaper generator for the Linux desktop.** Every picture is code: a template lays out the design, and small modeled parts such as triangles, cubes, wires and logic gates fill it. Any part can go in any template, stacked in up to three layers of depth. Save it as a picture or an animated GIF, draw it in text characters, play it in a terminal or [run it live on your desktop](xfce/README.md).
 
 ![XFCE desktop using the linux-triangles wallpaper](screenshot.png)
 
