@@ -462,11 +462,45 @@ def lightning():
             for (ax,ay),(bx,by) in zip(pts,pts[1:]): # the shapes strung along the bolt, getting smaller like it does
                 o.append(poly(at((ax+bx)/2,(ay+by)/2,w*1.7,math.atan2(by-ay,bx-ax)),mix(c,'#ffffff',.55*f)))
     return o
+def dies():
+    """A wafer and the grid of dies printed on it: (whole, x0, y0, x1, y1, spark, bad), with its center, radius and colors.
+    Dies near the rim are cut off by it; a few whole ones are inked as rejects."""
+    seed(61); R=H*vary(.46,.3,1.1); cx,cy=W*random.uniform(.4,.6),H*random.uniform(.49,.51)
+    dw=vary(21,14,70); dh=dw*random.uniform(.72,.95); gap=max(2,dw*.07); ox,oy=random.random(),random.random()
+    turn,tilt,off=random.uniform(0,2*math.pi),random.uniform(-2.5,-1.9),random.uniform(-.35,.15); out=[]
+    for j in range(-int(R/dh)-2,int(R/dh)+3):
+        for i in range(-int(R/dw)-2,int(R/dw)+3):
+            x0,y0=cx+(i-ox)*dw+gap/2,cy+(j-oy)*dh+gap/2; x1,y1=x0+dw-gap,y0+dh-gap
+            if math.hypot(min(max(cx,x0),x1)-cx,min(max(cy,y0),y1)-cy)>=R: continue
+            whole=all(math.hypot(x-cx,y-cy)<R*.97 for x in(x0,x1) for y in(y0,y1)); spark=random.random(); bad=random.random()<.05
+            out.append((whole,x0,y0,x1,y1,spark,bad and whole))
+    return out,(cx,cy,R),(turn,tilt,off)
+def wafer():
+    """A silicon wafer under a lamp: its thin films shine in bands of color, and a stripe of light crosses it."""
+    out,(cx,cy,R),(turn,tilt,off)=dies(); stops=cols('#22d3ee','#3b82f6','#8b5cf6','#ec4899','#f59e0b'); base,bg='#121722','#05070b'
+    def tint(x,y,spark):
+        u,v=(x-cx)/R,(y-cy)/R; t=.5+.5*math.sin(math.atan2(v,u)+2.4*math.hypot(u,v)+turn); band=math.exp(-((u*math.cos(tilt)+v*math.sin(tilt))-off)**2*5)
+        return mix(base,ramp(stops,t),.16+.62*band+.08*spark)
+    o=[f'<defs><clipPath id="disc"><circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R:.1f}"/></clipPath></defs>',f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R:.1f}" fill="{base}"/>','<g clip-path="url(#disc)">']
+    for whole,x0,y0,x1,y1,spark,bad in out:
+        c=tint((x0+x1)/2,(y0+y1)/2,spark); w,h=x1-x0,y1-y0
+        rect=lambda a,b,p,q,f: poly([(a,b),(p,b),(p,q),(a,q)],f)
+        if not whole: o.append(rect(x0,y0,x1,y1,mix(base,c,.45))); continue
+        o.append(rect(x0,y0,x1,y1,c)); o.append(rect(x0+w*.2,y0+h*.22,x1-w*.2,y1-h*.22,mix(c,base,.4)))
+        s,pad=w*.06,'#%02x%02x%02x'%tuple(min(255,round(int(c[i:i+2],16)*1.5+10)) for i in(1,3,5)) # brighter than the die
+        for k in range(5): # bond pads around the edge
+            x=x0+w*(.14+.72*k/4); o+=[rect(x-s/2,y0+h*.06,x+s/2,y0+h*.06+s,pad),rect(x-s/2,y1-h*.06-s,x+s/2,y1-h*.06,pad)]
+        for k in range(1,4):
+            y=y0+h*(.14+.72*k/4); o+=[rect(x0+w*.05,y-s/2,x0+w*.05+s,y+s/2,pad),rect(x1-w*.05-s,y-s/2,x1-w*.05,y+s/2,pad)]
+        if bad: o.append(f'<circle cx="{(x0+x1)/2:.1f}" cy="{(y0+y1)/2:.1f}" r="{h*.16:.1f}" fill="#0a0c10"/>')
+    n=R*.03 # the notch that marks the crystal's direction
+    o+=['</g>',f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R-1:.1f}" fill="none" stroke="{mix(base,stops[1],.5)}" stroke-width="2"/>',poly([(cx-n,cy+R+2),(cx,cy+R-n*1.3),(cx+n,cy+R+2)],bg)]
+    return o
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
 ('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics),
-('lightning','#05050d',lightning)]
+('lightning','#05050d',lightning),('silicon-wafer','#05070b',wafer)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.

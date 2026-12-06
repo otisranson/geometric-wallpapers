@@ -5,8 +5,8 @@ Procedural wallpapers. The design: a template gives a base background and a list
 ## Layout
 
 - `generate.py`: the generator. Holds the original flat SVG patterns and the code that builds pictures from parts.
-- `assets/`: 23 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, spiral, wire, arc, bolt, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
-- `templates/`: thirteen layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
+- `assets/`: 24 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, spiral, die, wire, arc, bolt, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
+- `templates/`: fourteen layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
 - `animate.py`: turns a finished picture into ASCII art, a GIF or the live desktop. Independent of `generate.py`.
 - `backgrounds/`: the published PNGs. Running `generate.py` with no options redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
@@ -52,6 +52,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--cymatics [SOUND]`: `Template.vibrate(n)` lays the wave from `sound()` over the finished slots (after `--layer`), recolors them by their distance to a still line, and sets `slot.move`, which swings their light over time. Long paths are cut into pieces so one wire can change along its length. With `-p cymatics` the number is used as the seed instead.
 - Speed: a raised face's color is `(color, points)`, and `tone()` shades it only if it is drawn. `Scene.kept` reuses parts whose pose has not changed. `grid()` picks characters only for shapes that show. `play()` draws each of the loop's 96 frames once, in forked helper processes, and then repeats them. `by_channel()` filters and resizes one color channel per thread. All of it must leave the output identical.
 - `lightning`: `strike()` walks a bolt down in jagged steps, and branches split off and die out; branches come first, so the bolt lies on top. Each strike's slots share `spark`, so they flicker together. `casts = False` (in `templates/base.py`, read by `picture()`): with `shadows`, parts spill their glow but cast no shadow. The flat version repeats the same math, in the same random order. The `bolt` part draws a colored line with a white core, thinning along the path, and works in any template's path roles.
+- `silicon-wafer`: `dies()` lays a grid of dies over a round wafer; dies the rim cuts off are blank slabs in the `edge` role, clipped to the rim by `clip()`. `tint()` colors the thin films in bands around the middle, with a stripe of lamplight that `pose()` sweeps across. The wafer itself is painted by `paint()`, so its own `layers()` shares out patches of the one wafer instead of copying it smaller. The `die` part draws its core, bond pads and ink dot on its top face, between its four corners. The flat version repeats the same math, in the same random order. Its GIF takes about a minute.
 - `--help` lists the pattern names under `-p`, taken from `NAMES`. The `Help` formatter in `generate.py` keeps names such as `hex-grid` from being split across lines.
 
 ## Where things stand
