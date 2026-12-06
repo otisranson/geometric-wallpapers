@@ -430,10 +430,43 @@ def cymatics():
             grid.setdefault((c,l),[]).append((x,y)); p=at(x,y,size*fat,math.atan2(gy,gx)) if SHAPE else [(x+a*size*fat,y+b*size*fat) for a,b in SHAPES['circle']]
             o.append(poly(p,mix(bg,ramp(stops,out(x,y)),.5+.5*spark)))
     return o
+def strike(x,y,turn,step,n,w,depth,out):
+    """One bolt, walking in jagged steps, with branches that split off and die out. Branches come first in out, so the bolt lies on top."""
+    pts,bend=[(x,y)],0
+    for k in range(n):
+        bend=bend*.55+random.uniform(-.6,.6); t=turn+bend; d=step*random.uniform(.45,1.25)
+        x,y=x+math.cos(t)*d,y+math.sin(t)*d; pts.append((x,y))
+        if depth<2 and random.random()<(.2,.11)[depth]:
+            strike(x,y,turn+random.choice((-1,1))*random.uniform(.4,1),step*.75,int((n-k)*random.uniform(.2,.5))+3,w*.55,depth+1,out)
+        if y>H+step: break
+    out.append((pts,w,depth))
+def storm():
+    """Bolts from the clouds to the ground, a few flashing sideways through the clouds, and the sky lit around them."""
+    seed(41); stops=cols('#f0f6ff','#9ad7ff','#7c8cff','#b26bff','#ff6bd6'); n=int(vary(3,1,6)); step=H/vary(30,16,52); bolts=[]
+    for k in range(n): # cloud to ground
+        out=[]; strike(W*(k+random.uniform(.2,.8))/n,-step,math.pi/2,step,int(H/step*2),4.5,0,out); bolts.append((out,1))
+    for k in range(2): # cloud to cloud, dimmer
+        out=[]; left=random.random()<.5; strike(random.uniform(.1,.9)*W,H*random.uniform(.05,.3),0 if left else math.pi,step*.8,int(random.uniform(8,16)),2.6,1,out); bolts.append((out,.8))
+    return bolts,stops
+def lightning():
+    bolts,stops=storm(); sky=[(0,'#1b1838',1),(.45,'#0b0a1c',1),(1,'#05050d',1)]
+    o=['<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'+''.join(f'<stop offset="{a}" stop-color="{c}"/>' for a,c,_ in sky)+'</linearGradient>']
+    for k,(out,f) in enumerate(bolts): # each strike lights the cloud it came from
+        x,y=out[-1][0][0]; o.append(f'<radialGradient id="lit{k}" gradientUnits="userSpaceOnUse" cx="{x:.1f}" cy="{max(0,y):.1f}" r="{H*.55*f:.1f}"><stop offset="0" stop-color="{ramp(stops,x/W*.6+.2)}" stop-opacity="{.22*f:.2f}"/><stop offset="1" stop-color="{stops[-1]}" stop-opacity="0"/></radialGradient>')
+    o+=['</defs>',f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']+[f'<rect width="{W}" height="{H}" fill="url(#lit{k})"/>' for k in range(len(bolts))]
+    for out,f in bolts:
+        for pts,w,depth in out:
+            c=mix('#05050d',ramp(stops,pts[0][0]/W*.75+depth*.12),f*(1,.8,.62)[depth])
+            for wide,op in ((9,.05),(4.5,.1),(2.2,.28)): o.append(line(pts,c,w*wide,op))
+            if not SHAPE: o.append(line(pts,mix(c,'#ffffff',.55*f),w)); continue
+            for (ax,ay),(bx,by) in zip(pts,pts[1:]): # the shapes strung along the bolt, getting smaller like it does
+                o.append(poly(at((ax+bx)/2,(ay+by)/2,w*1.7,math.atan2(by-ay,bx-ax)),mix(c,'#ffffff',.55*f)))
+    return o
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
-('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics)]
+('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics),
+('lightning','#05050d',lightning)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
@@ -582,10 +615,10 @@ def picture(sc, time, size, smooth=2):
                 for sh in shapes:
                     s = sh[-1]; o = s.height * .7 + t.deep * t.SIZE[layer] * (layer < deepest)
                     if sh[0] == 'line':
-                        dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
+                        if t.casts: dd.line([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 170, max(1, round(sh[2] * 1.4 * f)))
                         if s.glow and t.shadows: dg.line([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color), max(1, round(sh[2] * 4 * f)))
                     else:
-                        dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
+                        if t.casts: dd.polygon([((x + o) * f, (y + o * 1.6) * f) for x, y in sh[1]], 190)
                         if s.glow and t.shadows: dg.polygon([(x * f, y * f) for x, y in sh[1]], whole(v * .3 for v in s.color))
                 dark = dark.filter(ImageFilter.GaussianBlur(t.h * .004 * f)).resize((W, H)); glow = glow.filter(ImageFilter.GaussianBlur(t.h * .009 * f)).resize((W, H))
                 img.paste(BLACK, (0, 0), dark); img = ImageChops.screen(img, glow)

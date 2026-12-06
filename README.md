@@ -36,9 +36,9 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 
 ## Templates
 
-![All twelve templates](backgrounds/contact-sheet.png)
+![All thirteen templates](backgrounds/contact-sheet.png)
 
-There are twelve. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are thirteen. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
@@ -54,6 +54,7 @@ There are twelve. The options call them *patterns*, and you choose one with `-p`
 | [`spirals`](backgrounds/10-spirals.png) | Fibonacci spirals that line up from the edges to the middle, from gold through pink to indigo | `-p spirals --seed 13` |
 | [`sunflower`](backgrounds/11-sunflower.png) | Diamonds packed like the seeds of a sunflower, in the colors of `spirals` | `-p sunflower --seed 13` |
 | [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | `-p cymatics --seed 5` |
+| [`lightning`](backgrounds/13-lightning.png) | Branching bolts from the clouds to the ground, white through blue to violet, lighting the sky around them | `-p lightning --seed 41` |
 
 ## Use them
 
@@ -93,7 +94,7 @@ python3 generate.py -p linux-triangles
 # one template, variation 42
 python3 generate.py -p linux-triangles --seed 42
 
-# a new variation of all twelve
+# a new variation of all thirteen
 python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
@@ -119,7 +120,7 @@ These are for both ways of drawing, except `--wild` and `--shape`, which are fla
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all twelve |
+| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all thirteen |
 | `-l`, `--list` | List the templates |
 
 **How it varies**
@@ -191,7 +192,7 @@ python3 generate.py -p circuit-traces -a via=star
 | Logic gates | `and-gate`, `nand-gate`, `or-gate`, `nor-gate`, `xor-gate`, `not-gate` |
 | Circuit | `circuit` (a small circuit of gates, wires and vias), `via` |
 | Solids | `cube`, `slab`, `spiral` (a coil that turns in the `spirals` and `sunflower` templates) |
-| Paths | `wire`, `arc` |
+| Paths | `wire`, `arc`, `bolt` (a glowing, jagged line that thins toward its end) |
 | Text | `glyph` |
 
 `circuit` is also the name of a template. `-a circuit` and `--layer circuit` mean the part, a little circuit in every place. `-p circuit` means the template, one big board wired together.
@@ -207,6 +208,7 @@ A role is one kind of place in a template. A part named on its own goes in `main
 | `gruvbox-truchet` | `main` (the thick lines), `thin` |
 | `nord-peaks` | `main` (the peaks), `ground` |
 | `cymatics` | `main` (the grains), `plate` (the surface under them) |
+| `lightning` | `main` (the bolts), `branch` |
 | the other seven | `main` |
 
 A part that isn't a path, put in a path's place, is strung along it like beads.
@@ -277,6 +279,7 @@ python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer
 | `circuit` | a gate's cell; the wires run between cells |
 | `circuit-traces` | a cell with one trace |
 | `spirals`, `sunflower` | a cell with a coil, along one square spiral |
+| `lightning` | a cell with one short bolt |
 
 The shares are exact in the layout. A picture is made of whole pixels, so very small shares can differ slightly once drawn.
 
@@ -414,7 +417,7 @@ It can also run behind your windows on XFCE. See the [`xfce` folder](xfce/README
 |---|---|
 | [`generate.py`](generate.py) | The generator: the flat templates, and building from parts |
 | [`assets/`](assets/) | The parts, one file each |
-| [`templates/`](templates/) | The twelve layouts that parts go into, one file each |
+| [`templates/`](templates/) | The thirteen layouts that parts go into, one file each |
 | [`animate.py`](animate.py) | Turns a finished picture into text characters, moving, still or live |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`xfce/`](xfce/) | The live desktop guide, its launcher and the recording |

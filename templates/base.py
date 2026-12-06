@@ -10,6 +10,7 @@ class Template:
     lean = .35                               # how far raised things lean up the screen
     pitch = 0.0                              # degrees; over 0 gives a camera with perspective instead
     shadows = False
+    casts = True                             # with shadows: False if parts only glow, and cast no shadow
     solid = True                             # covers the canvas, so upper layers need openings
     deep = 0.0                               # how far apart layers() put the layers; 0 without layers
     blur = ()                                # softness of layers 1, 2, as a share of the height
