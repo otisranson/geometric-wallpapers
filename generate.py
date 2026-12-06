@@ -6,7 +6,6 @@ SEED=None; COLORS=None # overrides from --seed and --colors
 def seed(default): random.seed(default if SEED is None else SEED)
 WILD=None              # separate random stream for --wild, so plain seeds never change
 ANGLE=None             # color gradient direction, set by --wild
-SHAPE=None             # what the patterns are built from, set by --shape (with --wild)
 def wild_random(name): return random.Random(f"{'ubuntu-triangles' if name=='linux-triangles' else name}:{SEED}") # its old name, so --wild seeds still draw the same pictures
 def vary(default,lo,hi): return default if WILD is None else WILD.uniform(lo,hi)
 def cols(*default): return COLORS or list(default)
@@ -25,59 +24,13 @@ def poly(pts,fill='none',st='none',w=1,op=1):
     return f'<polygon points="{" ".join(f"{x:.1f},{y:.1f}" for x,y in pts)}" fill="{fill}" stroke="{st}" stroke-width="{w}"{"" if op==1 else f' fill-opacity="{op:.2f}" stroke-opacity="{op:.2f}"'} stroke-linejoin="round"/>'
 def line(pts,st,w,op=1):
     return f'<polyline points="{" ".join(f"{x:.1f},{y:.1f}" for x,y in pts)}" fill="none" stroke="{st}" stroke-width="{w}" stroke-opacity="{op:.2f}" stroke-linejoin="round" stroke-linecap="round"/>'
-# The shapes for --shape, as points in a unit circle.
+# Outlines, as points in a unit circle.
 def ngon(n,turn=0): return [(math.sin(turn+2*math.pi*k/n),-math.cos(turn+2*math.pi*k/n)) for k in range(n)]
 SHAPES={'triangle':ngon(3),'square':ngon(4,math.pi/4),'diamond':[(0,-1),(.62,0),(0,1),(-.62,0)],'pentagon':ngon(5),'hexagon':ngon(6),'octagon':ngon(8,math.pi/8),
     'star':[((.45 if k%2 else 1)*math.sin(math.pi*k/5),-(.45 if k%2 else 1)*math.cos(math.pi*k/5)) for k in range(10)],'circle':ngon(24)}
-def at(x,y,r,turn=0):
-    c,n=math.cos(turn)*r,math.sin(turn)*r; return [(x+a*c-b*n,y+a*n+b*c) for a,b in SHAPES[SHAPE]]
 def toward(pts,x,y,k): return [(x+(a-x)*k,y+(b-y)*k) for a,b in pts]
-def cells(s):
-    """Cover the canvas with SHAPE, about one per s*s area, top to bottom: (center x, center y, points).
-    Triangles, squares, diamonds and hexagons tile edge to edge; the others are packed as closely as they go."""
-    if SHAPE=='triangle':
-        a=s*1.52; h=a*.866
-        for j in range(-1,int(H/h)+2):
-            for i in range(-2,int(W/a*2)+3):
-                x,y=i*a/2,j*h; up=(i+j)%2==0
-                yield x+a/2,y+h*(2/3 if up else 1/3),([(x,y+h),(x+a/2,y),(x+a,y+h)] if up else [(x,y),(x+a,y),(x+a/2,y+h)])
-        return
-    dx,dy,stagger,r={'square':(s,s,0,s*.7071),'octagon':(s,s,0,s*.5412),'diamond':(s*1.11,s*.9,1,s*.9),'hexagon':(s*1.0746,s*.9306,1,s*.6204)}.get(SHAPE,(s*1.0746,s*.9306,1,s*.5373*(1.12 if SHAPE in('star','pentagon') else 1)))
-    for j in range(-1,int(H/dy)+3):
-        for i in range(-1,int(W/dx)+3):
-            x,y=(i+(j%2)*.5*stagger)*dx,j*dy
-            pts=[(x,y-dy),(x+dx/2,y),(x,y+dy),(x-dx/2,y)] if SHAPE=='diamond' else at(x,y,r)
-            yield x,y,pts
-def facets(stops,s,jit,con):
-    moved={}; o=[]; tiled=SHAPE in('triangle','square','diamond','hexagon'); jit*=.75
-    if not tiled: s*=.8
-    for x,y,pts in cells(s*.75):
-        if tiled: # move shared corners together, so the facets stay joined
-            q=[]
-            for a,b in pts:
-                k=(round(a),round(b)); k=next((m for m in((k[0]+u,k[1]+v) for u in(0,-1,1) for v in(0,-1,1)) if m in moved),k)
-                if k not in moved: moved[k]=(random.uniform(-jit,jit)*.75,random.uniform(-jit,jit)*.75)
-                q.append((a+moved[k][0],b+moved[k][1]))
-        else: # overlap and turn the shapes that cannot tile
-            q=at(x+random.uniform(-jit,jit)*.4,y+random.uniform(-jit,jit)*.4,s*random.uniform(.5,.85),random.uniform(-math.pi,math.pi))
-        c=mix(grad(x,y,stops),random.choice(['#000000','#ffffff']),random.uniform(0,con)); o.append(poly(q,c,c,1))
-    if not tiled: # fill in behind them
-        b=s*.75; o=[f'<rect x="{i*b:.1f}" y="{j*b:.1f}" width="{b+1:.1f}" height="{b+1:.1f}" fill="{mix(grad((i+.5)*b,(j+.5)*b,stops),"#000000",.25)}"/>' for j in range(int(H/b)+1) for i in range(int(W/b)+1)]+o
-    return o
-def blocks(r,fx,fy,lot):
-    o=[]; s=r*1.6; drop=s*.3
-    for x,y,pts in sorted(cells(s),key=lambda c:c[1]):
-        f=max(0,1-math.hypot(x-W*fx,y-H*fy)/1500); h=random.random(); base=grad(x,y,['#11131c','#16182a','#1c1a35']); acc=random.choice(cols('#8b5cf6','#22d3ee','#ec4899','#f59e0b','#34d399'))
-        b=mix(base,acc,.75 if h<lot*f*2 else .06*h); top=[(a,c-drop/2) for a,c in toward(pts,x,y,.8)]; n=len(top); sides=[]
-        for k in range(n):
-            (ax,ay),(bx,by)=top[k],top[(k+1)%n]
-            if bx<ax: sides.append((max(ay,by),[(ax,ay),(bx,by),(bx,by+drop),(ax,ay+drop)],.2+.3*(ay<by))) # edges facing down
-        for _,q,t in sorted(sides,key=lambda v:v[0]): o.append(poly(q,mix(b,'#000000',t),'#0b0d14',1 if n<12 else .3))
-        o.append(poly(top,mix(b,'#ffffff',.09),'#0b0d14',1.5))
-    return o
 def lowpoly(stops,n):
     seed(n); stops=cols(*stops); s=vary(150,70,290); jit=vary(55/150,.12,.48)*s if WILD else 55; con=vary(.11,.05,.26); g={}
-    if SHAPE: return facets(stops,s,jit,con)
     for j in range(-1,int(H//s)+3):
         for i in range(-1,int(W//s)+3): g[i,j]=(i*s+random.uniform(-jit,jit),j*s+random.uniform(-jit,jit))
     o=[]
@@ -90,7 +43,6 @@ def lowpoly(stops,n):
     return o
 def cubes():
     seed(4); r=vary(74,34,135); fx,fy,lot=vary(.72,.1,.9),vary(.5,.1,.9),vary(.09,.04,.28); o=[]; dx=r*math.sqrt(3)
-    if SHAPE: return blocks(r,fx,fy,lot)
     for j in range(-1,int(H/(1.5*r))+2):
         for i in range(-1,int(W/dx)+2):
             x=i*dx+(j%2)*dx/2;y=j*1.5*r; P=[(x+r*math.sin(k*math.pi/3),y-r*math.cos(k*math.pi/3)) for k in range(6)]; C=(x,y)
@@ -115,12 +67,6 @@ def hexes():
     seed(9); r=vary(52,22,105); gap=vary(5/52,.03,.2)*r if WILD else 5; per,amp,cut,gain,pw=vary(170,80,420),vary(.25,.05,.45),vary(.35,.1,.5),vary(1.4,1,2.2),vary(3,1.2,4); side=WILD.randrange(4) if WILD else 0; o=[]; dx=r*math.sqrt(3)
     fade=lambda x,y: max(0,min(1,((x/W,1-x/W,y/H,1-y/H)[side]+amp*math.sin((y if side<2 else x)/per)-cut)*gain))
     tint=even_light(fade,COLORS) if COLORS else lambda x,y: grad(x,y,cols('#1d4ed8','#0e7490','#14b8a6','#84cc16','#facc15'))
-    if SHAPE:
-        s=r*1.612; inset=1-gap/(r*.866)
-        for x,y,P in cells(s):
-            f,h=fade(x,y),random.random(); c=tint(x,y)
-            o.append(poly(toward(P,x,y,inset),mix('#0c1218',c,f*(.45+.5*h**(pw/3) if COLORS else .08+.55*h**pw)),mix('#16202a',c,f*(.95 if COLORS else .55)),1.6))
-        return o
     for j in range(-1,int(H/(1.5*r))+2):
         for i in range(-1,int(W/dx)+2):
             x=i*dx+(j%2)*dx/2;y=j*1.5*r; P=[(x+(r-gap)*math.sin(k*math.pi/3),y-(r-gap)*math.cos(k*math.pi/3)) for k in range(6)]
@@ -141,11 +87,11 @@ def raised_wire(shadow,out,pts,c,w,lw,hot,lift,depth):
     if hot: out.append(line(pts,c,20*lw,.06))
     shadow.append(line([(x+lift*.9*.55,y+lift*1.5*.55) for x,y in pts],'#000000',7*lw,.75)); out.append(line([(x+lw,y+1.5*lw) for x,y in pts],mix(c,'#000000',.62),5.4*lw)); out.append(line(pts,c,4.2*lw)); out.append(line([(x-.6*lw,y-.9*lw) for x,y in pts],mix(c,'#ffffff',.6 if hot else .28),1.2*lw,.85))
 def raised_via(shadow,x,y,c,lw,lift,depth,mask):
-    """A raised collar around a hole, in SHAPE if there is one."""
-    ring=(lambda r: at(x,y,r)) if SHAPE else (lambda r: [(x+a*r,y+b*r) for a,b in ngon(20)]); k=1.35 if SHAPE else 1
+    """A raised collar around a hole."""
+    ring=lambda r: [(x+a*r,y+b*r) for a,b in ngon(20)]; k=1
     if depth: return poly(ring(6.5*lw*k),mask,c,3*lw)
     shadow.append(poly([(a+lift*.9*.5,b+lift*1.5*.5) for a,b in ring(10*lw*k)],'#000000',op=.7)); o=poly([(a+lw,b+2*lw) for a,b in ring(9.4*lw*k)],mix(c,'#000000',.6))+poly(ring(9.4*lw*k),c)
-    return o+poly(ring(5.6*lw*k),'#010302')+line([(a+.7*lw,b+lw) for a,b in ring(5.6*lw*k)][10:19] if not SHAPE else ring(9.4*lw*k)[:2],mix(c,'#ffffff',.55),1.1*lw,.8)
+    return o+poly(ring(5.6*lw*k),'#010302')+line([(a+.7*lw,b+lw) for a,b in ring(5.6*lw*k)][10:19],mix(c,'#ffffff',.55),1.1*lw,.8)
 def circuit():
     """Three layers of gates: the near one is raised and lit from the top left, the others sink out of focus behind it."""
     seed(21); g,hotp=vary(34,20,66),vary(.3,.15,.5); near=gate_layer(g,hotp,0); far=gate_layer(g*.46,hotp*.8,2,g*.2); mid=gate_layer(g*.68,hotp*.9,1,g*.45)
@@ -284,7 +230,6 @@ def gate_layer(g,hotp,depth,shift=0):
             if nx_*((ax+bx)/2-hx)+ny_*((ay+by)/2-hy)<0: nx_,ny_=-nx_,-ny_
             f=-(nx_*.5+ny_*.85)/l
             if f>.15: over.append(line([hi[q],hi[(q+1)%n]],mix(ink,'#ffffff',.75),1.5*lw,round(f*.8,2)))
-        if SHAPE: over.append(poly(at(*up([X(T(-.15 if kind!='not' else -.5,0))],1)[0],g*.42),mix(base,'#000000',.45),ink,1.8*lw))
     return shadow,under+over
 def peaks():
     # level rows of zigzags, straight across
@@ -296,9 +241,7 @@ def peaks():
     n=max(5,int((H-110+zig)/sp)+2)
     for k in range(n):
         b=110+k*sp; x=lambda i:(i-2*slide)*step; m=range(-1,int(W//step)+5); c=ramp(cols('#353c4a','#434c5e','#4f6384','#5e81ac','#7fa8bd'),k/(n-1))
-        if SHAPE: # a row of separate shapes along a level ridge, in place of the zigzag
-            o.append(poly([(x(-1),H+10),(x(-1),b),(x(m[-1]),b),(x(m[-1]),H+10)],c)); o+=[poly(at(x(i),b,min(step*.88,sp*1.1)),c) for i in m if i%2==0]
-        else: o.append(poly([(x(-1),H+10)]+[(x(i),b+(zig if i%2 else -zig)) for i in m]+[(x(m[-1]),H+10)],c))
+        o.append(poly([(x(-1),H+10)]+[(x(i),b+(zig if i%2 else -zig)) for i in m]+[(x(m[-1]),H+10)],c))
     return o
 def truchet():
     seed(33); s=vary(88,44,190); lean,fat=vary(.5,.15,.85),vary(1,.5,1.9)*s/88 if WILD else 1; rings=WILD.choice([(.25,.5,.75),(.5,),(.25,.5)]) if WILD else (.25,.5,.75); o=[]
@@ -309,20 +252,10 @@ def truchet():
                 r=s*k
                 for cx,cy,sx,sy in ([(x,y,1,1),(x+s,y+s,-1,-1)] if a else [(x+s,y,-1,1),(x,y+s,1,-1)]):
                     if k==.75 and (cx,cy)!=(x,y) and (cx,cy)!=(x+s,y): continue
-                    if SHAPE and k==.5: # string the shapes along the strand like beads
-                        m=max(3,round(r*1.57/(13*fat+5)))
-                        for u in range(m):
-                            t=(u+.5)/m*math.pi/2; o.append(poly(at(cx+sx*r*math.cos(t),cy+sy*r*math.sin(t),min(9*fat+2,r*.75/m+2),math.atan2(sy*math.sin(t),sx*math.cos(t))+math.pi/2),c,op=.85))
-                        continue
                     o.append(f'<path d="M{cx+sx*r},{cy} A{r},{r} 0 0 {1 if sx*sy>0 else 0} {cx},{cy+sy*r}" fill="none" stroke="{c}" stroke-width="{(7 if k==.5 else 3)*fat:g}" stroke-opacity="{.8 if k==.5 else .33}"/>')
     return o
 def tri():
     seed(7); s=vary(92,36,210); h=s*.866; slope,off,tight,pw,gap=vary(.45,-1.6,1.6),vary(0,-.3,.3),vary(2.3,1.1,4.2),vary(1,.6,3),vary(3,.5,.07*s); flat=WILD is not None and WILD.random()<.35; o=[]
-    if SHAPE:
-        for x,y,p in cells(s*.658):
-            d=abs((y/H-.5 if flat else x/W-.5)-(x/W-.5 if flat else y/H-.5)*slope-off); f=max(0,1-d*2.3); c=grad(x,y,cols('#f99b2d','#e95420','#c2185b','#77216f','#5e2750')); r=random.random()
-            o.append(poly(toward(p,x,y,.97),mix('#1a0f19',c,f*(.2+.8*r**pw)),'#1a0f19',gap))
-        return o
     for j in range(int(H/h)+2):
         for i in range(-1,int(W/s*2)+3):
             up=(i+j)%2==0;x=i*s/2;y=j*h; p=[(x,y+h),(x+s/2,y),(x+s,y+h)] if up else [(x,y),(x+s,y),(x+s/2,y+h)]
@@ -348,8 +281,6 @@ def rain_columns():
         dot=(random.randrange(3),random.randrange(4)) if random.random()<.35 else None
         glyphs.append((n,dot))
     def glyph(x,y,c,w,op):
-        if SHAPE: # the shape itself, in a random size and turn
-            q=at(x+12,y+15,random.choice([5,8,10.5]),random.choice([0,0,math.pi/2,math.pi])); o.append(poly(q,c if random.random()<.3 else 'none',c,w*.8,op)); return q+q[:1]
         n,dot=random.choice(glyphs); P=lambda q:(x+5+q[0]*7,y+5+q[1]*6.6)
         o.append(line([P(q) for q in n],c,w,op))
         if dot: a,b=P(dot); o.append(f'<circle cx="{a:.1f}" cy="{b:.1f}" r="1.8" fill="{c}" opacity="{op:.2f}"/>')
@@ -377,12 +308,12 @@ def spirals():
     seed(13); cx,cy=W*random.uniform(.34,.66),H*random.uniform(.38,.62); far=math.hypot(max(cx,W-cx),max(cy,H-cy))*1.12; stops=cols('#ffd166','#ff7a18','#f107a3','#7b2ff7','#2b2a8c')
     fib=[1,2,3,5,8,13,21,34,55]; n=WILD.choice([4,5,6,7]) if WILD else 6; a,b=fib[n],fib[n+1]; eye,gap,arms=vary(12,8,60),vary(.93,.8,.98),WILD.choice([1,2,3,5]) if WILD else 3
     golden=math.pi*(3-math.sqrt(5)); near=lambda m: (m*golden+math.pi)%(2*math.pi)-math.pi; grow=math.sqrt(-near(a)*near(b)/(a*b)); spot=lambda q,t: (cx+eye*math.exp(q)*math.cos(t),cy+eye*math.exp(q)*math.sin(t))
-    o=[poly(at(cx,cy,eye*.8) if SHAPE else [(cx+x*eye*.8,cy+y*eye*.8) for x,y in SHAPES['circle']],stops[0])]; k=0
+    o=[poly([(cx+x*eye*.8,cy+y*eye*.8) for x,y in SHAPES['circle']],stops[0])]; k=0
     while eye*math.exp(grow*k)<far:
         q,t,spark=grow*k,k*golden,random.random(); r=eye*math.exp(q); s=r*math.hypot(grow*a,near(a)); x,y=spot(q,t); arm=.5+.5*math.cos(2*math.pi*arms*(8*k%21)/21); k+=1
         if not(-2*s<x<W+2*s and -2*s<y<H+2*s): continue
         p=[spot(q+grow*(m*a+l*b)/2,t+(m*near(a)+l*near(b))/2) for m,l in((-1,-1),(1,-1),(1,1),(-1,1))]; mx,my=sum(c[0] for c in p)/4,sum(c[1] for c in p)/4
-        o.append(poly(at(x,y,s*.56,t+math.pi/2) if SHAPE else toward(p,mx,my,gap),mix('#0d0a1a',ramp(stops,(r/far)**.6),.16+.7*arm*(.55+.45*spark)+.14*spark)))
+        o.append(poly(toward(p,mx,my,gap),mix('#0d0a1a',ramp(stops,(r/far)**.6),.16+.7*arm*(.55+.45*spark)+.14*spark)))
     return o
 def sunflower():
     """A sunflower head: each shape is turned by the golden angle from the one before, and arms appear by themselves."""
@@ -392,7 +323,7 @@ def sunflower():
         r,a,spark=size*k**grow,k*golden,random.random(); s=r*math.sqrt(2*math.pi*grow/k); arm=.5+.5*math.cos(2*math.pi*arms*(8*k%21)/21); x,y=cx+r*math.cos(a),cy+r*math.sin(a); k+=1
         if not(-s<x<W+s and -s<y<H+s): continue
         c=mix('#0d0a1a',ramp(stops,r/far),.16+.7*arm*(.55+.45*spark)+.14*spark); t=a+math.pi/2
-        o.append(poly(at(x,y,s*fill,t) if SHAPE else [(x+(p*math.cos(t)-q*math.sin(t))*s*fill,y+(p*math.sin(t)+q*math.cos(t))*s*fill) for p,q in SHAPES['diamond']],c))
+        o.append(poly([(x+(p*math.cos(t)-q*math.sin(t))*s*fill,y+(p*math.sin(t)+q*math.cos(t))*s*fill) for p,q in SHAPES['diamond']],c))
     return o
 def cymatics():
     """A vibrating surface: a square metal plate or a round dish of water. Grains scattered over it slide until
@@ -427,7 +358,7 @@ def cymatics():
             if abs(f)>.02*top or not(-g<x<W+g and -g<y<H+g): continue
             size=g*(.62+1.1*min(1,math.hypot(gx,gy)/(top*quick)*1.6))/2; c,l=int(x//g),int(y//g)
             if any(math.hypot(x-a,y-b)<g*.82 for u in(-1,0,1) for v in(-1,0,1) for a,b in grid.get((c+u,l+v),())): continue
-            grid.setdefault((c,l),[]).append((x,y)); p=at(x,y,size*fat,math.atan2(gy,gx)) if SHAPE else [(x+a*size*fat,y+b*size*fat) for a,b in SHAPES['circle']]
+            grid.setdefault((c,l),[]).append((x,y)); p=[(x+a*size*fat,y+b*size*fat) for a,b in SHAPES['circle']]
             o.append(poly(p,mix(bg,ramp(stops,out(x,y)),.5+.5*spark)))
     return o
 def strike(x,y,turn,step,n,w,depth,out):
@@ -458,9 +389,7 @@ def lightning():
         for pts,w,depth in out:
             c=mix('#05050d',ramp(stops,pts[0][0]/W*.75+depth*.12),f*(1,.8,.62)[depth])
             for wide,op in ((9,.05),(4.5,.1),(2.2,.28)): o.append(line(pts,c,w*wide,op))
-            if not SHAPE: o.append(line(pts,mix(c,'#ffffff',.55*f),w)); continue
-            for (ax,ay),(bx,by) in zip(pts,pts[1:]): # the shapes strung along the bolt, getting smaller like it does
-                o.append(poly(at((ax+bx)/2,(ay+by)/2,w*1.7,math.atan2(by-ay,bx-ax)),mix(c,'#ffffff',.55*f)))
+            o.append(line(pts,mix(c,'#ffffff',.55*f),w))
     return o
 def dies():
     """A wafer and the grid of dies printed on it: (whole, x0, y0, x1, y1, spark, bad), with its center, radius and colors.
@@ -819,56 +748,54 @@ class Help(argparse.HelpFormatter):
         import textwrap
         return textwrap.wrap(' '.join(text.split()),width,break_on_hyphens=False)
 def main():
-    global W,H,SEED,COLORS,WILD,ANGLE,SHAPE
+    global W,H,SEED,COLORS,WILD,ANGLE
     a=argparse.ArgumentParser(description='Procedurally generate geometric wallpapers.',epilog='With no options, redraws the standard set and contact sheet in the backgrounds folder next to this script.',allow_abbrev=False,formatter_class=Help)
-    a.add_argument('-p','--pattern',action='append',metavar='NAME',help='pattern to draw; repeat or comma-separate for several (default: all). Patterns: '+', '.join(NAMES))
+    a.add_argument('-t','--template',action='append',metavar='NAME',help='template to draw; repeat or comma-separate for several (default: all). Templates: '+', '.join(NAMES))
     a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='image size (default: 2508x1174)')
     g=a.add_mutually_exclusive_group()
-    g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of a pattern to draw. Nearby numbers are unrelated: 43 is not a small change from 42. Seeds change the random details; add --wild to change the layout too. Without --seed, --random or --wild, each pattern draws its standard version. To get a picture again, reuse the seed in its filename with the same pattern, size, scale, colors, --wild and --shape. Cannot be combined with --random')
+    g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of a template to draw. Nearby numbers are unrelated: 43 is not a small change from 42. Seeds change the random details; add --wild to change the layout too. Without --seed, --random or --wild, each template draws its standard version. To get a picture again, reuse the seed in its filename with the same template, size, scale, colors and --wild. Cannot be combined with --random')
     g.add_argument('-r','--random',action='store_true',help='pick a new random seed each run; it is printed and put in the filename')
     a.add_argument('-w','--wild',action='store_true',help='also randomize shape size, layout and color direction; picks a random seed unless --seed is given')
-    a.add_argument('--shape',choices=list(SHAPES),metavar='SHAPE',help='with --wild: build the patterns from this shape instead of their own. Shapes: '+', '.join(SHAPES))
     a.add_argument('--scale',type=scale_arg,metavar='N',help='shape size multiplier (default: 1)')
     a.add_argument('--colors',type=colors_arg,metavar='LIST',help="one or more hex colors, such as '#0f2027,#2c5364,#39ff88'; the dark background usually stays")
     a.add_argument('-o','--out',metavar='DIR',help='output folder (default: the generated folder next to this script, when any option is used)')
     a.add_argument('-f','--force',action='store_true',help='overwrite existing files')
-    a.add_argument('-l','--list',action='store_true',help='list the patterns and exit')
+    a.add_argument('-l','--list',action='store_true',help='list the templates and exit')
     b=a.add_argument_group('building from parts')
-    b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the pattern from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
-    b.add_argument('--model',action='store_true',help='build the pattern from its own parts, as solid objects')
-    b.add_argument('--layer',action='append',default=[],metavar='PART',help="add a layer built from this part; give up to three, from the back to the front. PART is a NAME, a mix NAME,NAME, or own for the pattern's own parts. Shapes are drawn flat. Back layers are smaller, dimmer and out of focus")
-    b.add_argument('--cymatics',type=int,nargs='?',const=5,metavar='SOUND',help='build from parts and make the pattern vibrate: parts on the still lines of a standing wave light up and rise. SOUND is a whole number that picks the wave (default: 5), separate from --seed')
+    b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the template from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
+    b.add_argument('--model',action='store_true',help='build the template from its own parts, as solid objects')
+    b.add_argument('--layer',action='append',default=[],metavar='PART',help="build the template from this part, drawn flat. Give it up to three times for layers of depth, from the back to the front; back layers are smaller, dimmer and out of focus. PART is a NAME, a mix NAME,NAME, or own for the template's own parts")
+    b.add_argument('--cymatics',type=int,nargs='?',const=5,metavar='SOUND',help='build from parts and make the template vibrate: parts on the still lines of a standing wave light up and rise. SOUND is a whole number that picks the wave (default: 5), separate from --seed')
     b.add_argument('--proportional',action='store_true',help='build from parts, dividing the picture into x equal shares: every part gets exactly 1/x, and together they add up to 1')
     b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
     m=b.add_mutually_exclusive_group()
     m.add_argument('--gif',action='store_true',help='build from parts and save the 8-second loop (default size: 960x450)')
-    m.add_argument('--terminal',action='store_true',help='build from parts and play one pattern here; Ctrl+C stops')
+    m.add_argument('--terminal',action='store_true',help='build from parts and play one template here; Ctrl+C stops')
     b.add_argument('--time',type=float,default=0.0,metavar='SEC',help='build from parts at this moment of the loop, 0 to 8')
-    b.add_argument('--parts',action='store_true',help='list the parts, and the roles in each pattern, and exit')
+    b.add_argument('--parts',action='store_true',help='list the parts, and the roles in each template, and exit')
     v=a.parse_args()
     if v.list: print('\n'.join(NAMES)); return
-    names=[n.strip() for x in v.pattern for n in x.split(',')] if v.pattern else NAMES
+    names=[n.strip() for x in v.template for n in x.split(',')] if v.template else NAMES
     for n in names:
-        if n not in NAMES: a.error(f'unknown pattern "{n}" (choose from: {", ".join(NAMES)})')
+        if n not in NAMES: a.error(f'unknown template "{n}" (choose from: {", ".join(NAMES)})')
     if v.parts:
         load_parts(); print('parts'); [print(f'  {n:14}{c.kind}') for n,c in ASSETS.items()]
         print('roles'); [print(f'  {n:17}'+', '.join(dict.fromkeys(s.role for s in TEMPLATES[n](1200,800).slots))) for n in NAMES]
         return
-    if v.shape and not v.wild: a.error('--shape needs --wild')
     stock=len(sys.argv)==1
     here=os.path.dirname(os.path.realpath(__file__))
     out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
     if v.asset or v.model or v.cymatics is not None or v.proportional or v.layer or v.ascii or v.gif or v.terminal or v.time:
-        if v.wild: a.error('--wild and --shape do not work when building from parts yet')
-        if v.terminal and len(names)!=1: a.error('--terminal plays one pattern; choose it with -p')
+        if v.wild: a.error('--wild does not work when building from parts yet')
+        if v.terminal and len(names)!=1: a.error('--terminal plays one template; choose it with -t')
         return build(a,v,names,out)
     w,h=v.size or (2508,1174); scale=v.scale or 1
     if v.random or (v.wild and v.seed is None): v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
-    SEED,COLORS,SHAPE=v.seed,v.colors,v.shape
+    SEED,COLORS=v.seed,v.colors
     if scale!=1: W,H=w/scale,h/scale
     else: W,H=w,h
     if W*H>16384*8192: a.error('that is too many shapes to draw; use a smaller --size or a larger --scale')
-    tag=f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+('-wild' if v.wild else '')+(f'-{v.shape}' if v.shape else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')
+    tag=f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+('-wild' if v.wild else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')
     jobs=[]
     for k,(name,bg,f) in enumerate(PATTERNS,1):
         if name in names: jobs.append((k,name,bg,f,os.path.join(out,f'{k:02d}-{name}.png' if stock else f'{name}{tag}.png')))

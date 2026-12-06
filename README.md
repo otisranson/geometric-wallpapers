@@ -26,7 +26,7 @@ There are no source images, and no image model draws the pictures. The scripts w
 
 There are two ways to draw a template:
 
-- **Flat**, the original way. Each template draws its own shapes as SVG. This makes the ready-made pictures, and `--wild` and `--shape` belong to it.
+- **Flat**, the original way. Each template draws its own shapes as SVG. This makes the ready-made pictures, and `--wild` belongs to it.
 - **From parts.** A wallpaper is put together from a background, a template and parts:
   - The **template** gives the background and says where things go, how big they are, what color they are and how they move.
   - The **parts** are small models, one Python file each. They know what they look like, and nothing about the template they're in.
@@ -38,24 +38,24 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 
 ![All fourteen templates](backgrounds/contact-sheet.png)
 
-There are fourteen. The options call them *patterns*, and you choose one with `-p`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
+There are fourteen, and you choose one with `-t`. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/), and the last column redraws each one exactly:
 
 | Template | Look | Redraw the published picture |
 |---|---|---|
-| [`lowpoly-neon`](backgrounds/01-lowpoly-neon.png) | Low-poly facets running from near black through purple to pink, with a blue corner | `-p lowpoly-neon --seed 2` |
-| [`iso-cubes`](backgrounds/02-iso-cubes.png) | A wall of dark cubes, a few lit violet, cyan, amber or green | `-p iso-cubes --seed 4` |
-| [`hex-grid`](backgrounds/03-hex-grid.png) | Hexagons fading from dark into teal, green and yellow | `-p hex-grid --seed 9` |
-| [`circuit`](backgrounds/04-circuit.png) | Raised logic gates wired together, some glowing in five colors, with deeper layers behind | `-p circuit --seed 21` |
-| [`nord-peaks`](backgrounds/05-nord-peaks.png) | Straight rows of zigzags in Nord-style blue-grays | `-p nord-peaks` (no seed) |
-| [`gruvbox-truchet`](backgrounds/06-gruvbox-truchet.png) | Looping Truchet lines in Gruvbox-style colors | `-p gruvbox-truchet --seed 33` |
-| [`linux-triangles`](backgrounds/07-linux-triangles.png) | Triangles from amber and orange to aubergine | `-p linux-triangles --seed 7` |
-| [`digital-rain`](backgrounds/08-digital-rain.png) | Columns of made-up glyphs raining in teal to lime | `-p digital-rain --seed 17` |
-| [`circuit-traces`](backgrounds/09-circuit-traces.png) | Circuit-board traces and vias with depth, some glowing in five colors | `-p circuit-traces --seed 21` |
-| [`spirals`](backgrounds/10-spirals.png) | Fibonacci spirals that line up from the edges to the middle, from gold through pink to indigo | `-p spirals --seed 13` |
-| [`sunflower`](backgrounds/11-sunflower.png) | Diamonds packed like the seeds of a sunflower, in the colors of `spirals` | `-p sunflower --seed 13` |
-| [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | `-p cymatics --seed 5` |
-| [`lightning`](backgrounds/13-lightning.png) | Branching bolts from the clouds to the ground, white through blue to violet, lighting the sky around them | `-p lightning --seed 41` |
-| [`silicon-wafer`](backgrounds/14-silicon-wafer.png) | A wafer covered in chip dies, shining in bands of color under a stripe of lamplight, with a few rejects inked | `-p silicon-wafer --seed 61` |
+| [`lowpoly-neon`](backgrounds/01-lowpoly-neon.png) | Low-poly facets running from near black through purple to pink, with a blue corner | `-t lowpoly-neon --seed 2` |
+| [`iso-cubes`](backgrounds/02-iso-cubes.png) | A wall of dark cubes, a few lit violet, cyan, amber or green | `-t iso-cubes --seed 4` |
+| [`hex-grid`](backgrounds/03-hex-grid.png) | Hexagons fading from dark into teal, green and yellow | `-t hex-grid --seed 9` |
+| [`circuit`](backgrounds/04-circuit.png) | Raised logic gates wired together, some glowing in five colors, with deeper layers behind | `-t circuit --seed 21` |
+| [`nord-peaks`](backgrounds/05-nord-peaks.png) | Straight rows of zigzags in Nord-style blue-grays | `-t nord-peaks` (no seed) |
+| [`gruvbox-truchet`](backgrounds/06-gruvbox-truchet.png) | Looping Truchet lines in Gruvbox-style colors | `-t gruvbox-truchet --seed 33` |
+| [`linux-triangles`](backgrounds/07-linux-triangles.png) | Triangles from amber and orange to aubergine | `-t linux-triangles --seed 7` |
+| [`digital-rain`](backgrounds/08-digital-rain.png) | Columns of made-up glyphs raining in teal to lime | `-t digital-rain --seed 17` |
+| [`circuit-traces`](backgrounds/09-circuit-traces.png) | Circuit-board traces and vias with depth, some glowing in five colors | `-t circuit-traces --seed 21` |
+| [`spirals`](backgrounds/10-spirals.png) | Fibonacci spirals that line up from the edges to the middle, from gold through pink to indigo | `-t spirals --seed 13` |
+| [`sunflower`](backgrounds/11-sunflower.png) | Diamonds packed like the seeds of a sunflower, in the colors of `spirals` | `-t sunflower --seed 13` |
+| [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | `-t cymatics --seed 5` |
+| [`lightning`](backgrounds/13-lightning.png) | Branching bolts from the clouds to the ground, white through blue to violet, lighting the sky around them | `-t lightning --seed 41` |
+| [`silicon-wafer`](backgrounds/14-silicon-wafer.png) | A wafer covered in chip dies, shining in bands of color under a stripe of lamplight, with a few rejects inked | `-t silicon-wafer --seed 61` |
 
 ## Use them
 
@@ -90,38 +90,38 @@ Run these from the project folder. Pictures are saved in its `generated/` folder
 
 ```sh
 # one template, standard version
-python3 generate.py -p linux-triangles
+python3 generate.py -t linux-triangles
 
 # one template, variation 42
-python3 generate.py -p linux-triangles --seed 42
+python3 generate.py -t linux-triangles --seed 42
 
 # a new variation of all fourteen
 python3 generate.py --random
 
 # a properly different layout, not just a reshuffle
-python3 generate.py -p linux-triangles --wild
+python3 generate.py -t linux-triangles --wild
 
-# the same idea, but made of hexagons
-python3 generate.py -p linux-triangles --wild --shape hexagon
+# the same template, but made of hexagons
+python3 generate.py -t linux-triangles --layer hexagon
 
 # plum code rain, saved somewhere else
-python3 generate.py -p digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
+python3 generate.py -t digital-rain --colors '#e0559a,#c04fb0,#8e4585' -o ~/Pictures
 
 # a 4K hex grid with bigger shapes
-python3 generate.py -p hex-grid --size 3840x2160 --seed 42 --scale 1.5
+python3 generate.py -t hex-grid --size 3840x2160 --seed 42 --scale 1.5
 ```
 
 **Careful:** with no options at all, the script redraws the standard set and contact sheet in `backgrounds/`, overwriting them.
 
 ### `generate.py` options
 
-These are for both ways of drawing, except `--wild` and `--shape`, which are flat only. The rest are in [Build from parts](#build-from-parts).
+These are for both ways of drawing, except `--wild`, which is flat only. The rest are in [Build from parts](#build-from-parts).
 
 **What to draw**
 
 | Option | What it does |
 |---|---|
-| `-p`, `--pattern NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all fourteen |
+| `-t`, `--template NAME` | Template to draw. Repeat it or separate names with commas for several. Without it, every other option applies to all fourteen |
 | `-l`, `--list` | List the templates |
 
 **How it varies**
@@ -131,7 +131,6 @@ These are for both ways of drawing, except `--wild` and `--shape`, which are fla
 | `--seed N` | Whole number that picks which variation to draw. Nearby numbers are unrelated: `43` is not a small change from `42`. Can't be combined with `--random` |
 | `-r`, `--random` | Pick a new seed every run. It's printed and put in the filename |
 | `-w`, `--wild` | Also randomize shape size, layout and color direction. Picks a random seed unless you give `--seed` |
-| `--shape SHAPE` | With `--wild`, build the template from `triangle`, `square`, `diamond`, `pentagon`, `hexagon`, `octagon`, `star` or `circle` |
 
 Without `--seed`, `--random` or `--wild`, each template draws its standard version.
 
@@ -153,16 +152,16 @@ Without `--seed`, `--random` or `--wild`, each template draws its standard versi
 
 ### Get a picture back
 
-The filename is most of the recipe. This one is `linux-triangles` at the default size, seed 42, wild, in hexagons:
+The filename is most of the recipe. This one is `linux-triangles` at the default size, seed 42, wild:
 
 ```
-linux-triangles-2508x1174-seed42-wild-hexagon.png
+linux-triangles-2508x1174-seed42-wild.png
 ```
 
 So this draws it again:
 
 ```sh
-python3 generate.py -p linux-triangles --seed 42 --wild --shape hexagon
+python3 generate.py -t linux-triangles --seed 42 --wild
 ```
 
 Filenames list only the first four colors, so keep a note of longer `--colors` lists. Pictures built from parts end in `-model`, and their names list the parts and layers. Other versions of the SVG renderer, Pillow or these scripts may give small differences.
@@ -173,16 +172,16 @@ Add any of the options in this section and the template is built from parts:
 
 ```sh
 # the template's own parts, as solid objects
-python3 generate.py -p hex-grid --model
+python3 generate.py -t hex-grid --model
 
 # a circuit board with hexagons in place of its gates
-python3 generate.py -p circuit -a hexagon
+python3 generate.py -t circuit -a hexagon
 
 # a mix of parts
-python3 generate.py -p iso-cubes -a star,cube,octagon
+python3 generate.py -t iso-cubes -a star,cube,octagon
 
 # swap one role: stars for the vias
-python3 generate.py -p circuit-traces -a via=star
+python3 generate.py -t circuit-traces -a via=star
 ```
 
 ### Parts
@@ -196,7 +195,7 @@ python3 generate.py -p circuit-traces -a via=star
 | Paths | `wire`, `arc`, `bolt` (a glowing, jagged line that thins toward its end) |
 | Text | `glyph` |
 
-`circuit` is also the name of a template. `-a circuit` and `--layer circuit` mean the part, a little circuit in every place. `-p circuit` means the template, one big board wired together.
+`circuit` is also the name of a template. `-a circuit` and `--layer circuit` mean the part, a little circuit in every place. `-t circuit` means the template, one big board wired together.
 
 ### Roles
 
@@ -217,16 +216,23 @@ A part that isn't a path, put in a path's place, is strung along it like beads.
 
 ### Layers
 
-Name the part for each layer, from the back to the front, up to three:
+One `--layer` builds the template from that part, drawn flat:
 
 ```sh
-python3 generate.py -p iso-cubes --layer hexagon --layer star --layer cube
-python3 generate.py -p linux-triangles --layer circle --layer hexagon --layer triangle
-python3 generate.py -p hex-grid --layer triangle --layer cube --layer hexagon
-python3 generate.py -p circuit --layer star --layer hexagon --layer own
+python3 generate.py -t linux-triangles --layer hexagon
+python3 generate.py -t spirals --layer star
 ```
 
-A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-p`. Shapes in layers are drawn flat, without raised sides. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
+Give it up to three times for depth, naming the part for each layer from the back to the front:
+
+```sh
+python3 generate.py -t iso-cubes --layer hexagon --layer star --layer cube
+python3 generate.py -t linux-triangles --layer circle --layer hexagon --layer triangle
+python3 generate.py -t hex-grid --layer triangle --layer cube --layer hexagon
+python3 generate.py -t circuit --layer star --layer hexagon --layer own
+```
+
+A layer can be one part, a mix such as `circle,square`, or `own` for the template's usual parts. All the layers use the template you chose with `-t`. Shapes in layers are drawn flat, without raised sides. The back ones are dimmer and out of focus, and in most templates smaller too. Templates that cover the whole picture get openings in their upper layers, so you can see down through them.
 
 The two circuit templates already have three layers, and naming fewer keeps the nearest ones. `nord-peaks` shares its rows out between the layers. They are one landscape, so they fade evenly from back to front, with no shadow or change in brightness where one layer meets the next.
 
@@ -239,28 +245,28 @@ In cymatics, sound makes a surface vibrate, and sand on it collects along the li
 **The `cymatics` template** simulates that. Grains slide until they reach a still line, and each seed is a different sound:
 
 ```sh
-python3 generate.py -p cymatics                    # the standard one, a round dish of water
-python3 generate.py -p cymatics --seed 8           # a square metal plate
-python3 generate.py -p cymatics --seed 8 -a cube   # cubes for sand
+python3 generate.py -t cymatics                    # the standard one, a round dish of water
+python3 generate.py -t cymatics --seed 8           # a square metal plate
+python3 generate.py -t cymatics --seed 8 -a cube   # cubes for sand
 ```
 
 **The `--cymatics` option** makes any template vibrate. Parts on the still lines light up and rise, the rest dims, and in a GIF it pulses:
 
 ```sh
-python3 generate.py -p hex-grid --cymatics                 # the standard sound
-python3 generate.py -p linux-triangles --cymatics 8        # another sound
-python3 generate.py -p iso-cubes --cymatics 2 --layer hexagon --layer cube
-python3 generate.py -p hex-grid --cymatics 8 --proportional --gif
+python3 generate.py -t hex-grid --cymatics                 # the standard sound
+python3 generate.py -t linux-triangles --cymatics 8        # another sound
+python3 generate.py -t iso-cubes --cymatics 2 --layer hexagon --layer cube
+python3 generate.py -t hex-grid --cymatics 8 --proportional --gif
 ```
 
-The number picks the sound and nothing else: `--seed` still picks the picture. With `-p cymatics` it does the same as the seed. Templates with big parts get slower waves, so their parts can show the figure.
+The number picks the sound and nothing else: `--seed` still picks the picture. With `-t cymatics` it does the same as the seed. Templates with big parts get slower waves, so their parts can show the figure.
 
 ### Proportional
 
 ```sh
-python3 generate.py -p linux-triangles --proportional
-python3 generate.py -p iso-cubes --proportional -a star,hexagon,cube
-python3 generate.py -p hex-grid --proportional --layer star --layer cube --layer own
+python3 generate.py -t linux-triangles --proportional
+python3 generate.py -t iso-cubes --proportional -a star,hexagon,cube
+python3 generate.py -t hex-grid --proportional --layer star --layer cube --layer own
 ```
 
 `--proportional` divides the picture into x equal shares. Each is exactly 1/x of the picture, and together they add up to 1. The command prints x for each template. Change it with `--scale`: bigger shapes mean fewer shares.
@@ -290,13 +296,13 @@ The shares are exact in the layout. A picture is made of whole pixels, so very s
 
 ```sh
 # an 8-second GIF that loops
-python3 generate.py -p iso-cubes --layer hexagon --layer cube --gif
+python3 generate.py -t iso-cubes --layer hexagon --layer cube --gif
 
 # a still drawn with characters
-python3 generate.py -p linux-triangles --ascii
+python3 generate.py -t linux-triangles --ascii
 
 # play it in the terminal; Ctrl+C stops
-python3 generate.py -p iso-cubes --terminal
+python3 generate.py -t iso-cubes --terminal
 ```
 
 ### Options for parts
@@ -314,7 +320,7 @@ python3 generate.py -p iso-cubes --terminal
 | `--time SEC` | Draw this moment of the 8-second loop |
 | `--parts` | List the parts, and the roles in each template |
 
-These work with `--seed`, `--random`, `--colors`, `--size`, `--scale`, `--out` and `--force`, but not yet with `--wild` or `--shape`. The size of the shapes follows the picture, so a 4K wallpaper shows the same amount as a small one; use `--scale` to change that.
+These work with `--seed`, `--random`, `--colors`, `--size`, `--scale`, `--out` and `--force`, but not yet with `--wild`. The size of the shapes follows the picture, so a 4K wallpaper shows the same amount as a small one; use `--scale` to change that.
 
 Any of these builds from parts, so `--model` is only needed by itself. They can be combined, except `--gif` with `--terminal`.
 
@@ -340,27 +346,27 @@ Building from parts is new and still being worked on:
 ### Add your own
 
 - **A part:** put a file in `assets/` with a class based on `Asset`, `Block` (a raised shape), `Run` (a path) or `Gate` from `assets/base.py`, and give it a `name`. It's found automatically. `assets/hexagon.py` is a short one to copy.
-- **A template:** put a file in `templates/` with a class based on `Template`, whose `layout()` yields the places. It also needs an entry in `PATTERNS` in `generate.py` before `-p` accepts its name, which today means a flat version too.
+- **A template:** put a file in `templates/` with a class based on `Template`, whose `layout()` yields the places. It also needs an entry in `PATTERNS` in `generate.py` before `-t` accepts its name, which today means a flat version too.
 
 ## Recipes
 
 | I want | Command |
 |---|---|
-| A new wallpaper every time | `python3 generate.py -p cymatics --random` |
+| A new wallpaper every time | `python3 generate.py -t cymatics --random` |
 | My screen's size | add `-s 3840x2160` |
 | Smaller and more shapes | add `--scale .5` |
 | My own colors | add `--colors '#0f2027,#2c5364,#39ff88'` |
-| Depth | `python3 generate.py -p lowpoly-neon --layer star --layer triangle` |
-| A different shape in a layout | `python3 generate.py -p spirals -a circle` |
-| A mix of shapes | `python3 generate.py -p hex-grid -a hexagon,cube,star` |
-| Little circuits | `python3 generate.py -p iso-cubes -a circuit` |
-| A vibrating pattern | `python3 generate.py -p sunflower --cymatics 3` |
-| Equal shares | `python3 generate.py -p linux-triangles --proportional` |
-| A looping GIF | `python3 generate.py -p spirals -a spiral --gif` |
-| Text art | `python3 generate.py -p linux-triangles --ascii` |
-| A show in the terminal | `python3 generate.py -p iso-cubes --cymatics --terminal` |
-| A whole new layout | `python3 generate.py -p spirals --wild` |
-| All the templates at once | leave out `-p` |
+| Depth | `python3 generate.py -t lowpoly-neon --layer star --layer triangle` |
+| A different shape in a layout | `python3 generate.py -t spirals -a circle` |
+| A mix of shapes | `python3 generate.py -t hex-grid -a hexagon,cube,star` |
+| Little circuits | `python3 generate.py -t iso-cubes -a circuit` |
+| A vibrating template | `python3 generate.py -t sunflower --cymatics 3` |
+| Equal shares | `python3 generate.py -t linux-triangles --proportional` |
+| A looping GIF | `python3 generate.py -t spirals -a spiral --gif` |
+| Text art | `python3 generate.py -t linux-triangles --ascii` |
+| A show in the terminal | `python3 generate.py -t iso-cubes --cymatics --terminal` |
+| A whole new layout | `python3 generate.py -t spirals --wild` |
+| All the templates at once | leave out `-t` |
 | What's available | `--list` for templates, `--parts` for parts and roles, `--help` for everything |
 
 ## Turn it into text
@@ -374,7 +380,7 @@ sudo apt install python3-pil fonts-dejavu-mono
 Make a picture with `generate.py`, then transform it. Both save to `generated/`:
 
 ```sh
-python3 generate.py -p linux-triangles --seed 42
+python3 generate.py -t linux-triangles --seed 42
 
 # an animated GIF: linux-triangles-2508x1174-seed42-animated.gif
 python3 animate.py
