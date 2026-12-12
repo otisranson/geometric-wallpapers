@@ -1,2 +1,6 @@
 __pycache__/
 generated/
+.claude/*
+!.claude/skills/
+.claude/skills/*
+!.claude/skills/art-director/
