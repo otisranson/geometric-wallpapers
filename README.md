@@ -1,43 +1,122 @@
 # Geometric Wallpapers
 
-**A procedural wallpaper generator for the Linux desktop.** Every picture is code: a template lays out the design, and small modeled parts such as triangles, cubes, wires and logic gates fill it. Any part can go in any template, stacked in up to three layers of depth, or drawn in text characters. You choose everything from a menu in the terminal.
+**Make your own geometric wallpapers from a menu in the terminal.** Pick a design, pick the shapes, press Draw, and you get a PNG at your screen's size. There are no source images: every picture is drawn from code, so you can make endless variations.
 
 ![XFCE desktop using the linux-triangles wallpaper](screenshot.png)
 
 ![Four wallpapers built from parts in layers](examples.png)
 
-*Built from parts, in layers: cubes over stars over hexagons, triangles over hexagons over circles, hexagons over cubes over triangles, and logic gates over hexagons over stars. How to set them up is in [Layers](#layers).*
+*Four wallpapers made with layers of shapes. You'll make one yourself in [Quick start](#quick-start).*
 
 ## Contents
 
+- [Quick start](#quick-start): install, run, and make your first wallpaper
+- [Using the menu](#using-the-menu): what's on screen and which keys to press
+- [Things to try](#things-to-try): step by step
+- [Templates](#templates): the fourteen designs
+- [Use the ready-made pictures](#use-them) without running anything
+- [Every menu row](#every-menu-row), explained
+- [Build from parts](#build-from-parts): [parts](#parts), [layers](#layers), [cymatics](#cymatics), [proportional](#proportional), [text characters](#text-characters)
+- [Get a picture back](#get-a-picture-back)
 - [How it works](#how-it-works)
-- [Templates](#templates)
-- [Use the ready-made pictures](#use-them)
-- [Generate your own](#generate-your-own)
-- [Build from parts](#build-from-parts): [layers](#layers), [cymatics](#cymatics), [proportional](#proportional), [text characters](#text-characters)
-- [Recipes](#recipes)
-- [What's inside](#whats-inside)
-- [License](#license)
+- [What's inside](#whats-inside) and [license](#license)
 
-## How it works
+## Quick start
 
-There are no source images, and no image model draws the pictures. The script works out where every triangle, wire or glyph goes and draw it at the size you ask for. The randomness comes from a seed, so a picture is a recipe rather than a file: the same template, seed and settings give the same wallpaper again.
+**1. Install what it needs** (Ubuntu or Debian):
 
-There are two ways to draw a template:
+```sh
+sudo apt install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common python3-pil fonts-dejavu-mono
+```
 
-- **Flat**, the original way. Each template draws its own shapes as SVG. This makes the ready-made pictures, and the wild layout belongs to it.
-- **From parts.** A wallpaper is put together from a background, a template and parts:
-  - The **template** gives the background and says where things go, how big they are and what color they are.
-  - The **parts** are small models, one Python file each. They know what they look like, and nothing about the template they're in.
-  - **Layers** stack up to three of these arrangements for depth.
+**2. Download it and start the menu:**
 
-The project started as a set of still wallpapers for an XFCE desktop. The script was made with Claude Code.
+```sh
+git clone https://github.com/otisranson/geometric-wallpapers.git
+cd geometric-wallpapers
+python3 generate.py
+```
+
+**3. Make your first wallpaper**, the cubes over stars over hexagons at the top of this page:
+
+1. On **Templates**, press Enter. Move to `iso-cubes`, press Space to tick it, then Enter.
+2. On **Drawing**, press Enter. It changes from `flat` to `from parts`, and more rows appear.
+3. On **Layers**, press Enter, then choose **Add a layer**. Tick `hexagon` with Space and press Enter. Do the same for `star`, then `cube`. Choose **Done**.
+4. Move down to **Draw** and press Enter.
+
+The picture is saved in the `generated/` folder, and its full path is shown on screen. Press Esc to go back to the menu, or `q` to quit.
+
+## Using the menu
+
+This is what you see when it starts:
+
+```
+  Geometric Wallpapers
+
+  > Templates         all 14
+    Drawing           flat
+    Size              2508x1174
+    Seed              standard
+    Wild layout       off
+    Shape scale       1
+    Colors            the template's own
+    Output folder     generated/
+    Draw
+    Redraw the standard set
+    Quit
+
+  Which templates to draw
+  up/down move   Enter change   q quit
+```
+
+Each row is a setting, and its current value is on the right. The line near the bottom says what the highlighted row does, and shows a message in red if something can't be done.
+
+**Keys**
+
+| Where | Key | What it does |
+|---|---|---|
+| The main menu | ↑ ↓ | Move between rows |
+| | Enter | Change the highlighted row, or run it (Draw, Quit) |
+| | `q` | Quit. The files you made are listed in the terminal |
+| A list to tick | Space | Tick or untick the highlighted item |
+| | `a` | Untick everything |
+| | Enter | Accept what's ticked |
+| | Esc | Cancel, changing nothing |
+| A list to choose from | Enter | Choose the highlighted item |
+| | Esc | Cancel |
+| Typing a value | Backspace | Delete the last character |
+| | Enter | Accept. Leave it empty to go back to the default |
+| | Esc | Cancel |
+| The results screen, after Draw | ↑ ↓ | Scroll |
+| | Esc | Go back to the menu |
+
+Changing a row never draws anything. Nothing is drawn until you choose **Draw**. If a picture with the same name already exists, it asks before overwriting it.
+
+## Things to try
+
+Each one starts from the menu as it opens.
+
+| I want | Do this |
+|---|---|
+| A different version of a design | **Seed** → *random*. Each Draw gives a new one, and its seed goes in the filename |
+| A wallpaper the size of my screen | **Size** → type `3840x2160`, or your screen's size |
+| Smaller shapes, and more of them | **Shape scale** → type `0.5` |
+| My own colors | **Colors** → type `#0f2027 #2c5364 #39ff88` |
+| A completely new layout | **Wild layout** → on, then **Seed** → *random* |
+| Every design at once | Leave **Templates** with nothing ticked |
+| Circles in place of spirals | **Templates** → `spirals`, **Drawing** → from parts, **Parts** → tick `circle` |
+| A mix of shapes | **Templates** → `hex-grid`, **Drawing** → from parts, **Parts** → tick `hexagon`, `cube` and `star` |
+| Depth | **Templates** → `lowpoly-neon`, **Drawing** → from parts, **Layers** → add `star`, then `triangle` |
+| Little circuits | **Templates** → `iso-cubes`, **Drawing** → from parts, **Parts** → tick `circuit` |
+| A design that ripples like sound | **Templates** → `sunflower`, **Drawing** → from parts, **Cymatics** → change the number to `3` |
+| Equal-sized pieces | **Templates** → `linux-triangles`, **Drawing** → from parts, **Proportional** → on |
+| Text art | **Templates** → `linux-triangles`, **Drawing** → from parts, **Text characters** → on |
 
 ## Templates
 
 ![All fourteen templates](backgrounds/contact-sheet.png)
 
-There are fourteen. The pictures above are the flat versions. Ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/). To draw one exactly again, choose the template in the menu, leave Drawing on flat and the size as it is, and set the seed in the last column:
+There are fourteen designs. The pictures above are the flat versions, and ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/). To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
 
 | Template | Look | Seed |
 |---|---|---|
@@ -58,16 +137,14 @@ There are fourteen. The pictures above are the flat versions. Ready-made 2508×1
 
 ## Use them
 
-To use the ready-made pictures, download the project and copy them somewhere permanent:
+To use the ready-made pictures without running anything, download the project (step 2 of [Quick start](#quick-start)) and copy them somewhere permanent:
 
 ```sh
-git clone https://github.com/otisranson/geometric-wallpapers.git
-cd geometric-wallpapers
 mkdir -p ~/.local/share/backgrounds/geometric
 cp backgrounds/[01]*.png ~/.local/share/backgrounds/geometric/
 ```
 
-Then choose one in your desktop's wallpaper settings. On XFCE you can also do it from a terminal:
+Then choose one in your desktop's wallpaper settings, the same as any picture you make. On XFCE you can also do it from a terminal:
 
 ```sh
 # list your monitor/workspace properties
@@ -77,52 +154,29 @@ xfconf-query -c xfce4-desktop -l | grep last-image
 xfconf-query -c xfce4-desktop -p <property> -s ~/.local/share/backgrounds/geometric/07-linux-triangles.png
 ```
 
-## Generate your own
+## Every menu row
 
-You need Python 3 and PyGObject with GdkPixbuf and its SVG loader. Building from parts and the contact sheet also need Pillow and the DejaVu Sans Mono font. On Ubuntu or Debian:
-
-```sh
-sudo apt install python3-gi gir1.2-gdkpixbuf-2.0 librsvg2-common python3-pil fonts-dejavu-mono
-```
-
-Then, from the project folder:
-
-```sh
-python3 generate.py
-```
-
-A menu opens. Move with the up and down arrows, and press Enter to change a row. In a list, Space ticks an item, Enter accepts and Esc cancels. Choose **Draw** when it's set up. Pictures go in the project's `generated/` folder, and when you press `q` to leave, the script prints the files it made.
+These are always there:
 
 | Row | What it does |
 |---|---|
-| Templates | Which templates to draw. Tick one or several; none ticked draws all fourteen |
-| Drawing | **flat**, the original look, or **from parts**, which opens the rows in [Build from parts](#build-from-parts) |
-| Size | Picture size in pixels, 64 to 16384 per side (default: 2508x1174) |
-| Seed | **standard** draws each template's usual picture. **random** picks a new one each time, and the seed is shown and put in the filename. **a number of your own** picks a variation: nearby numbers are unrelated, so 43 is not a small change from 42 |
-| Wild layout | Flat only. Also randomizes shape size, layout and color direction. Without a seed of your own it picks a random one |
-| Shape scale | Shape size multiplier, 0.25 to 20 (default: 1). Very large pictures with a small scale can be slow |
-| Colors | One or more hex colors, such as `#0f2027 #2c5364 #39ff88`. Dark backgrounds mostly stay. `hex-grid` keeps its fade and gives each color an equal share of what is lit. `nord-peaks` needs at least two to show its layers |
-| Output folder | Where the pictures go (default: the project's `generated/`, wherever you run it from) |
-| Draw | Draws the pictures. If a file is already there, it asks before overwriting it |
-| Redraw the standard set | Redraws every picture in `backgrounds/` and the contact sheet, overwriting them. It asks first |
+| Templates | Which designs to draw. Tick one or several; nothing ticked draws all fourteen |
+| Drawing | **flat** is the original look. **from parts** builds the design out of small shapes you choose, and adds the rows in [Build from parts](#build-from-parts) |
+| Size | Picture size in pixels, such as `3840x2160`. 64 to 16384 per side (default: 2508x1174) |
+| Seed | Which version of the design to draw. **standard** is each template's usual picture. **random** picks a new one every time. **a number of your own** gives the same picture every time you use it. Nearby numbers are unrelated: 43 is not a small change from 42 |
+| Wild layout | Flat only. Also changes shape size, layout and the direction of the colors |
+| Shape scale | Makes shapes bigger (more than 1) or smaller (less than 1), from 0.25 to 20. Very large pictures with a small scale can be slow |
+| Colors | Your own hex colors, such as `#0f2027 #2c5364 #39ff88`. Dark backgrounds mostly stay. `nord-peaks` needs at least two to show its layers |
+| Output folder | Where pictures are saved (default: `generated/` in the project folder) |
+| Draw | Draws the pictures |
+| Redraw the standard set | Redraws the ready-made pictures in `backgrounds/` and the contact sheet. It overwrites them, so it asks first |
+| Quit | Leaves, like `q` |
 
-The menu needs a terminal, and there are no command-line options.
-
-### Get a picture back
-
-The filename is most of the recipe. This one is `linux-triangles` at the default size, seed 42, with a wild layout:
-
-```
-linux-triangles-2508x1174-seed42-wild.png
-```
-
-To draw it again, choose that template, set the seed to 42 and turn Wild layout on.
-
-Filenames list only the first four colors, so keep a note of longer color lists. Pictures built from parts end in `-model`, and their names list the parts and layers. Other versions of the SVG renderer, Pillow or this script may give small differences.
+The menu needs a terminal window. There are no command-line options.
 
 ## Build from parts
 
-Set Drawing to **from parts** and these rows appear:
+Set **Drawing** to **from parts** and these rows appear. You choose which shapes fill the design, and how:
 
 | Row | What it does |
 |---|---|
@@ -132,7 +186,7 @@ Set Drawing to **from parts** and these rows appear:
 | Cymatics | Makes the template vibrate. The number picks the wave |
 | Proportional | Divides the picture into equal shares |
 | Text characters | Draws the picture with text characters |
-| Parts and roles | Lists every part, and the kinds of place in each template |
+| Parts and roles | Shows every part, and the kinds of place in each template. Esc goes back |
 
 Seed, size, scale and colors work the same as in flat drawing. Wild layout doesn't work with parts yet. The size of the shapes follows the picture, so a 4K wallpaper shows the same amount as a small one; use Shape scale to change that.
 
@@ -168,7 +222,7 @@ A part that isn't a path, put in a path's place, is strung along it like beads.
 
 ### Layers
 
-One layer builds the template from that part, drawn flat. Add up to three for depth, choosing the part for each layer from the back to the front. These are the four in the picture at the top:
+On **Layers**, choose **Add a layer** and tick the parts for it. The first layer you add is at the back, and each new one goes in front, up to three. **Remove the front layer** takes the last one off. These are the four in the picture at the top:
 
 | Template | Back | Middle | Front |
 |---|---|---|---|
@@ -222,14 +276,6 @@ The shares are exact in the layout. A picture is made of whole pixels, so very s
 
 Text characters draws the model itself with characters, such as `/`, `|` and `#`, colored like the parts they stand for, and saves it as a picture.
 
-### Filenames
-
-A picture's name lists what made it, in this order: the template, parts and swapped roles, size, seed, scale, colors, layers, cymatics, proportional and ascii. This is three layers of `iso-cubes` with sound 2:
-
-```
-iso-cubes-2508x1174-layer-hexagon-layer-star-layer-cube-cymatics2-model.png
-```
-
 ### Known limits
 
 Building from parts is new and still being worked on:
@@ -245,23 +291,31 @@ Building from parts is new and still being worked on:
 - **A part:** put a file in `assets/` with a class based on `Asset`, `Block` (a raised shape), `Run` (a path) or `Gate` from `assets/base.py`, and give it a `name`. It's found automatically. `assets/hexagon.py` is a short one to copy.
 - **A template:** put a file in `templates/` with a class based on `Template`, whose `layout()` yields the places. It also needs an entry in `PATTERNS` in `generate.py` before the menu lists it, which today means a flat version too.
 
-## Recipes
+## Get a picture back
 
-| I want | In the menu |
-|---|---|
-| A new wallpaper every time | Seed: random |
-| My screen's size | Size: 3840x2160, or whatever yours is |
-| Smaller and more shapes | Shape scale: 0.5 |
-| My own colors | Colors: `#0f2027 #2c5364 #39ff88` |
-| Depth | Drawing: from parts, then Layers: star, then triangle, on `lowpoly-neon` |
-| A different shape in a layout | Drawing: from parts, then Parts: circle, on `spirals` |
-| A mix of shapes | Parts: hexagon, cube and star, on `hex-grid` |
-| Little circuits | Parts: circuit, on `iso-cubes` |
-| A vibrating template | Cymatics: 3, on `sunflower` |
-| Equal shares | Proportional: on, on `linux-triangles` |
-| Text art | Text characters: on, on `linux-triangles` |
-| A whole new layout | Wild layout: on, on `spirals` |
-| All the templates at once | Templates: none ticked |
+A picture's filename is its recipe. This one is `linux-triangles` at the default size, seed 42, with a wild layout:
+
+```
+linux-triangles-2508x1174-seed42-wild.png
+```
+
+To draw it again, choose that template, set **Seed** to 42 and turn **Wild layout** on. Pictures built from parts end in `-model`, and their names also list the parts, layers and other settings, in this order: template, parts and swapped roles, size, seed, scale, colors, layers, cymatics, proportional and ascii.
+
+Filenames list only the first four colors, so keep a note of longer color lists. Other versions of the SVG renderer, Pillow or this script may give small differences.
+
+## How it works
+
+There are no source images, and no image model draws the pictures. The script works out where every triangle, wire or glyph goes and draws it at the size you ask for. The randomness comes from the seed, so a picture is a recipe rather than a file: the same template, seed and settings give the same wallpaper again.
+
+There are two ways to draw a template:
+
+- **Flat**, the original way. Each template draws its own shapes as SVG. This makes the ready-made pictures, and the wild layout belongs to it.
+- **From parts.** A wallpaper is put together from a background, a template and parts:
+  - The **template** gives the background and says where things go, how big they are and what color they are.
+  - The **parts** are small models, one Python file each. They know what they look like, and nothing about the template they're in.
+  - **Layers** stack up to three of these arrangements for depth.
+
+The project started as a set of still wallpapers for an XFCE desktop. The script was made with Claude Code.
 
 ## What's inside
 
