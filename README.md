@@ -116,7 +116,7 @@ Each one starts from the menu as it opens.
 
 ## Templates
 
-There are fifteen designs. Ready-made 2508×1174 copies of the first fourteen are in [`backgrounds/`](backgrounds/), and each name in the table links to its picture. The newest, `moire`, isn't in the ready-made set yet. To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
+There are fifteen designs. Ready-made 2508×1174 copies of all of them are in [`backgrounds/`](backgrounds/), and each name in the table links to its picture. To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
 
 | Template | Look | Seed |
 |---|---|---|
@@ -134,7 +134,7 @@ There are fifteen designs. Ready-made 2508×1174 copies of the first fourteen ar
 | [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | 5 |
 | [`lightning`](backgrounds/13-lightning.png) | Branching bolts from the clouds to the ground, white through blue to violet, lighting the sky around them | 41 |
 | [`silicon-wafer`](backgrounds/14-silicon-wafer.png) | A wafer covered in chip dies, shining in bands of color under a stripe of lamplight, with a few rejects inked | 61 |
-| `moire` | Two magnetic poles, each sending out a fan of straight rays. Only where one pole's rays cross the other's gaps is lit, so the crossings shimmer into diamonds and ripples, hot pink to the north and teal fading to blue to the south. Each seed tilts the poles, moves them apart and changes the number of rays. With your own colors: north, then south fading into the third | standard |
+| [`moire`](backgrounds/15-moire.png) | Two magnetic poles, each sending out a fan of straight rays. Only where one pole's rays cross the other's gaps is lit, so the crossings shimmer into diamonds and ripples, hot pink to the north and teal fading to blue to the south. Each seed tilts the poles, moves them apart and changes the number of rays. With your own colors: north, then south fading into the third | standard |
 
 ## Use them
 

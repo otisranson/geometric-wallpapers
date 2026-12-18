@@ -84,7 +84,7 @@ In order of work, next one first:
 9. The menu lists only the names in `PATTERNS`, so a new template file is not picked up by itself.
 10. `--layer` makes long file names.
 11. `nord-peaks` barely changes with the seed.
-12. `moire` has no `even()`, so Proportional refuses it. Its crossing cells are unequal by nature; needs a different idea. It is also not yet in `backgrounds/` or the contact sheet: "Redraw the standard set" would add `15-moire.png` and redraw the sheet.
+12. `moire` has no `even()`, so Proportional refuses it. Its crossing cells are unequal by nature; needs a different idea.
 13. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
 
 ## Limits to leave alone
