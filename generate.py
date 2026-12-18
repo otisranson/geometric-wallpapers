@@ -425,11 +425,42 @@ def wafer():
     n=R*.03 # the notch that marks the crystal's direction
     o+=['</g>',f'<circle cx="{cx:.1f}" cy="{cy:.1f}" r="{R-1:.1f}" fill="none" stroke="{mix(base,stops[1],.5)}" stroke-width="2"/>',poly([(cx-n,cy+R+2),(cx,cy+R-n*1.3),(cx+n,cy+R+2)],bg)]
     return o
+def moire_poles(standard,rand,w,h):
+    """Two poles, how many rays each sends out (even: half are lit), and where each fan of rays starts turning.
+    The standard one has the poles side by side in the middle."""
+    if standard: return (w*.4,h*.5),(w*.6,h*.5),180,0.0,0.0
+    mx,my=w*rand.uniform(.4,.6),h*rand.uniform(.4,.6); d=w*rand.uniform(.06,.16); t=rand.uniform(-.35,.35); n=2*rand.randint(60,110)
+    return (mx-d*math.cos(t),my-d*math.sin(t)),(mx+d*math.cos(t),my+d*math.sin(t)),n,rand.random(),rand.random()
+def moire_wedge(c,n,spin,k,far):
+    """Lit ray k of a pole: a thin wedge reaching past the picture."""
+    a0,a1=2*math.pi*(k+2*spin)/n,2*math.pi*(k+1+2*spin)/n
+    return [c,(c[0]+far*math.cos(a0),c[1]+far*math.sin(a0)),(c[0]+far*math.cos(a1),c[1]+far*math.sin(a1))]
+def moire_sides(p1,p2,w,h):
+    """The line through both poles splits the picture: north above it, south below. Returns a point on it, the direction
+    toward the south side, and how far the farthest corner is from it."""
+    mx,my=(p1[0]+p2[0])/2,(p1[1]+p2[1])/2; ux,uy=p2[0]-p1[0],p2[1]-p1[1]; l=math.hypot(ux,uy); vx,vy=-uy/l,ux/l
+    if vy<0: vx,vy=-vx,-vy
+    reach=max(1,max((x-mx)*vx+(y-my)*vy for x in (0,w) for y in (0,h)))
+    return (mx,my),(vx,vy),reach
+def moire():
+    """Two magnetic poles: each sends out a fan of straight rays, and only where one fan's rays cross the other's gaps is lit,
+    so the crossings make a moire of diamonds and ripples. North of the poles is one color, south a fade between two more."""
+    seed(1); c=cols('#ff2a6d','#00b5b8','#0076f7'); north,south,deep=c[0],c[1%len(c)],c[2%len(c)]
+    p1,p2,n,s1,s2=moire_poles(SEED is None and WILD is None,random,W,H)
+    n=2*round(vary(n/2,30,140)); far=math.hypot(W,H)*2
+    path=''.join('M'+' L'.join(f'{x:.2f},{y:.2f}' for x,y in moire_wedge(p,n,s,k,far))+'Z' for p,s in ((p1,s1),(p2,s2)) for k in range(0,n,2))
+    (mx,my),(vx,vy),reach=moire_sides(p1,p2,W,H); ux,uy=vy,-vx
+    side=lambda sgn:' '.join(f'{mx+a*ux*far+b*vx*far:.1f},{my+a*uy*far+b*vy*far:.1f}' for a,b in ((-1,0),(1,0),(1,sgn),(-1,sgn)))
+    return [f'<defs><clipPath id="tn"><polygon points="{side(-1)}"/></clipPath><clipPath id="ts"><polygon points="{side(1)}"/></clipPath>'
+            f'<linearGradient id="tg" gradientUnits="userSpaceOnUse" x1="{mx:.1f}" y1="{my:.1f}" x2="{mx+vx*reach:.1f}" y2="{my+vy*reach:.1f}">'
+            f'<stop offset="0" stop-color="{south}"/><stop offset="1" stop-color="{deep}"/></linearGradient></defs>',
+            f'<path d="{path}" fill="{north}" fill-rule="evenodd" clip-path="url(#tn)"/>',
+            f'<path d="{path}" fill="url(#tg)" fill-rule="evenodd" clip-path="url(#ts)"/>']
 PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a','#b3246f','#1b6f9c'],2)),
 ('iso-cubes','#0b0d14',cubes),('hex-grid','#0a0f14',hexes),('circuit','#08130f',circuit),
 ('nord-peaks','#2e3440',peaks),('gruvbox-truchet','#1d2021',truchet),('linux-triangles','#1a0f19',tri),
 ('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics),
-('lightning','#05050d',lightning),('silicon-wafer','#05070b',wafer)]
+('lightning','#05050d',lightning),('silicon-wafer','#05070b',wafer),('moire','#0d0221',moire)]
 NAMES=[p[0] for p in PATTERNS]
 # ---- Building from parts ------------------------------------------------------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
@@ -709,7 +740,9 @@ def build(v,names,out,log=print):
         own=v.cymatics is not None and n=='cymatics' # that template already is a sound, so the number picks which
         t=TEMPLATES[n](tw,th,v.cymatics if own else v.seed,v.colors)
         if v.proportional:
-            t.proportional(); log(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each')
+            try: t.proportional()
+            except NotImplementedError: raise Problem(f'{n} cannot be divided into equal shares yet')
+            log(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each')
         if layers: t.layers(len(layers))
         if v.cymatics is not None and not own: t.vibrate(v.cymatics)
         if layers: t.flatten()

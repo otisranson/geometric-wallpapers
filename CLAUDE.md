@@ -6,7 +6,7 @@ Procedural wallpapers. The design: a template gives a base background and a list
 
 - `generate.py`: the generator. Holds the original flat SVG patterns, the code that builds pictures from parts, and the curses menu that is its only interface (no command-line options).
 - `assets/`: 24 atomic parts, one file each: eight polygons, six logic gates, circuit (a small wired-up circuit made of the other parts), cube, spiral, die, wire, arc, bolt, via, glyph, slab. Shared code in `base.py` (Slot, Pose, Asset, Block, Run, Gate).
-- `templates/`: fourteen layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
+- `templates/`: fifteen layouts, one file each. Shared code in `base.py`, and in `board.py` for the two circuit templates.
 - `backgrounds/`: the published PNGs. The menu's "Redraw the standard set" (`redraw_stock()`) redraws them, overwriting the files.
 - `generated/`: default output folder, ignored by git.
 - `examples.png`, `examples-cymatics.png`: the layers and cymatics pictures in the README.
@@ -48,6 +48,7 @@ A *role* is one kind of place in a template. An asset that is not a path, put in
 - `--cymatics [SOUND]`: `Template.vibrate(n)` lays the wave from `sound()` over the finished slots (after `--layer`), recolors them by their distance to a still line, and sets `slot.move`, which swings their light over time. Long paths are cut into pieces so one wire can change along its length. With `-p cymatics` the number is used as the seed instead.
 - Speed: a raised face's color is `(color, points)`, and `tone()` shades it only if it is drawn. `Scene.kept` reuses parts whose pose has not changed. `grid()` picks characters only for shapes that show. `by_channel()` filters and resizes one color channel per thread. All of it must leave the output identical.
 - `lightning`: `strike()` walks a bolt down in jagged steps, and branches split off and die out; branches come first, so the bolt lies on top. Each strike's slots share `spark`, so they flicker together. `casts = False` (in `templates/base.py`, read by `picture()`): with `shadows`, parts spill their glow but cast no shadow. The flat version repeats the same math, in the same random order. The `bolt` part draws a colored line with a white core, thinning along the path, and works in any template's path roles.
+- `moire`: two magnetic poles. Each pole sends out n rays (`moire_wedge()`, alternate ones lit), and the picture is the XOR of the two fans: lit where a lit ray of one pole crosses an unlit ray of the other, which makes the moiré. The line through the poles splits north (first color, flat) from south (second fading to third, away from the line; `moire_sides()`). With no seed: poles side by side at 0.4 and 0.6 of the width, n=180. A seed picks the middle, spacing (0.06 to 0.16 of the width each way), tilt (±0.35 rad), n (120 to 220, even) and each fan's turn. The flat version is one SVG path of every lit wedge with `fill-rule=evenodd` (that is the XOR), drawn twice through two half-plane clip paths, north and south. The template cuts every lit cell exactly: each ray clipped to the frame, then each crossing pair clipped together (`cut()`, convex clipping); about 3,100 `slab` cells at 2508x1174. It replaced `trance`, a peripheral drift illusion of wavy rays measured from a Recraft concept, which the user dropped on 2026-12-17 as too close to that concept. No `even()`: `build()` turns its NotImplementedError into a Problem.
 - `silicon-wafer`: `dies()` lays a grid of dies over a round wafer; dies the rim cuts off are blank slabs in the `edge` role, clipped to the rim by `clip()`. `tint()` colors the thin films in bands around the middle, with a stripe of lamplight that `pose()` sweeps across. The wafer itself is painted by `paint()`, so its own `layers()` shares out patches of the one wafer instead of copying it smaller. The `die` part draws its core, bond pads and ink dot on its top face, between its four corners. The flat version repeats the same math, in the same random order. 
 
 ## Where things stand
@@ -83,7 +84,8 @@ In order of work, next one first:
 9. The menu lists only the names in `PATTERNS`, so a new template file is not picked up by itself.
 10. `--layer` makes long file names.
 11. `nord-peaks` barely changes with the seed.
-12. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
+12. `moire` has no `even()`, so Proportional refuses it. Its crossing cells are unequal by nature; needs a different idea. It is also not yet in `backgrounds/` or the contact sheet: "Redraw the standard set" would add `15-moire.png` and redraw the sheet.
+13. `circuit` wire paths do not match the flat version one for one, though its vias do. The redrawn gate legs probably explain it; not confirmed.
 
 ## Limits to leave alone
 

@@ -13,7 +13,7 @@
 - [Quick start](#quick-start): install, run, and make your first wallpaper
 - [Using the menu](#using-the-menu): what's on screen and which keys to press
 - [Things to try](#things-to-try): step by step
-- [Templates](#templates): the fourteen designs
+- [Templates](#templates): the fifteen designs
 - [Use the ready-made pictures](#use-them) without running anything
 - [Every menu row](#every-menu-row), explained
 - [Build from parts](#build-from-parts): [parts](#parts), [layers](#layers), [cymatics](#cymatics), [proportional](#proportional), [text characters](#text-characters)
@@ -53,7 +53,7 @@ This is what you see when it starts:
 ```
   Geometric Wallpapers
 
-  > Templates         all 14
+  > Templates         all 15
     Drawing           flat
     Size              2508x1174
     Seed              standard
@@ -103,6 +103,8 @@ Each one starts from the menu as it opens.
 | Smaller shapes, and more of them | **Shape scale** → type `0.5` |
 | My own colors | **Colors** → type `#0f2027 #2c5364 #39ff88` |
 | A completely new layout | **Wild layout** → on, then **Seed** → *random* |
+| Two magnetic poles in a shimmering moiré | **Templates** → `moire`. Try **Colors** → `#ffd23f #7b2cbf #240046` too |
+| A moiré with ripples of sound | **Templates** → `moire`, **Drawing** → from parts, **Cymatics** → leave it at `5` |
 | Every design at once | Leave **Templates** with nothing ticked |
 | Circles in place of spirals | **Templates** → `spirals`, **Drawing** → from parts, **Parts** → tick `circle` |
 | A mix of shapes | **Templates** → `hex-grid`, **Drawing** → from parts, **Parts** → tick `hexagon`, `cube` and `star` |
@@ -114,9 +116,9 @@ Each one starts from the menu as it opens.
 
 ## Templates
 
-![All fourteen templates](backgrounds/contact-sheet.png)
+![The first fourteen templates](backgrounds/contact-sheet.png)
 
-There are fourteen designs. The pictures above are the flat versions, and ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/). To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
+There are fifteen designs. The pictures above are the flat versions of the first fourteen, and ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/). The newest, `moire`, isn't in the ready-made set yet. To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
 
 | Template | Look | Seed |
 |---|---|---|
@@ -134,6 +136,7 @@ There are fourteen designs. The pictures above are the flat versions, and ready-
 | [`cymatics`](backgrounds/12-cymatics.png) | Grains settled on the still lines of a vibrating surface, from gold through teal to blue. Each seed is a different sound | 5 |
 | [`lightning`](backgrounds/13-lightning.png) | Branching bolts from the clouds to the ground, white through blue to violet, lighting the sky around them | 41 |
 | [`silicon-wafer`](backgrounds/14-silicon-wafer.png) | A wafer covered in chip dies, shining in bands of color under a stripe of lamplight, with a few rejects inked | 61 |
+| `moire` | Two magnetic poles, each sending out a fan of straight rays. Only where one pole's rays cross the other's gaps is lit, so the crossings shimmer into diamonds and ripples, hot pink to the north and teal fading to blue to the south. Each seed tilts the poles, moves them apart and changes the number of rays. With your own colors: north, then south fading into the third | standard |
 
 ## Use them
 
@@ -160,7 +163,7 @@ These are always there:
 
 | Row | What it does |
 |---|---|
-| Templates | Which designs to draw. Tick one or several; nothing ticked draws all fourteen |
+| Templates | Which designs to draw. Tick one or several; nothing ticked draws all fifteen |
 | Drawing | **flat** is the original look. **from parts** builds the design out of small shapes you choose, and adds the rows in [Build from parts](#build-from-parts) |
 | Size | Picture size in pixels, such as `3840x2160`. 64 to 16384 per side (default: 2508x1174) |
 | Seed | Which version of the design to draw. **standard** is each template's usual picture. **random** picks a new one every time. **a number of your own** gives the same picture every time you use it. Nearby numbers are unrelated: 43 is not a small change from 42 |
@@ -285,6 +288,7 @@ Building from parts is new and still being worked on:
 - Cymatics shows best on `hex-grid`, `iso-cubes`, `linux-triangles` and `sunflower`. It's faint on `digital-rain` and `gruvbox-truchet`, muddled on `spirals`, and fine figures need small parts: try a shape scale of 0.5.
 - With Proportional on, `nord-peaks` looks flat with other parts, `circuit-traces` is sparse, and `spirals` and `sunflower` look like nested rectangles.
 - Characters can't blur, so layers show less depth in text.
+- `moire` can't be divided into equal shares yet, so Proportional doesn't work on it. In text characters it comes out dim.
 
 ### Add your own
 
@@ -323,7 +327,7 @@ The project started as a set of still wallpapers for an XFCE desktop. The script
 |---|---|
 | [`generate.py`](generate.py) | The generator and its menu: the flat templates, and building from parts |
 | [`assets/`](assets/) | The parts, one file each |
-| [`templates/`](templates/) | The fourteen layouts that parts go into, one file each |
+| [`templates/`](templates/) | The fifteen layouts that parts go into, one file each |
 | [`backgrounds/`](backgrounds/) | The ready-made wallpapers and contact sheet |
 | [`CLAUDE.md`](CLAUDE.md) | Notes for working on the project with Claude Code |
 | [`.claude/skills/art-director/`](.claude/skills/art-director/) | A Claude Code skill for writing image prompts, by vibeeval |
