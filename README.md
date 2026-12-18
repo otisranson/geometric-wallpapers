@@ -116,9 +116,7 @@ Each one starts from the menu as it opens.
 
 ## Templates
 
-![The first fourteen templates](backgrounds/contact-sheet.png)
-
-There are fifteen designs. The pictures above are the flat versions of the first fourteen, and ready-made 2508×1174 copies are in [`backgrounds/`](backgrounds/). The newest, `moire`, isn't in the ready-made set yet. To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
+There are fifteen designs. Ready-made 2508×1174 copies of the first fourteen are in [`backgrounds/`](backgrounds/), and each name in the table links to its picture. The newest, `moire`, isn't in the ready-made set yet. To draw one of them exactly, choose it in **Templates**, leave everything else as it is, and set **Seed** to the number in the last column:
 
 | Template | Look | Seed |
 |---|---|---|
