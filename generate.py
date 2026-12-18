@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""Procedurally generate geometric wallpapers. Run with --help for options."""
-import argparse, math, os, random, re, sys
-W,H=2508,1174          # drawing canvas; main() resets it to size / scale
-SEED=None; COLORS=None # overrides from --seed and --colors
+"""Procedurally generate geometric wallpapers. Run it for a menu."""
+import math, os, random, re, sys
+W,H=2508,1174          # drawing canvas; flat() resets it to size / scale
+SEED=None; COLORS=None # overrides from the seed and colors in the menu
 def seed(default): random.seed(default if SEED is None else SEED)
-WILD=None              # separate random stream for --wild, so plain seeds never change
-ANGLE=None             # color gradient direction, set by --wild
-def wild_random(name): return random.Random(f"{'ubuntu-triangles' if name=='linux-triangles' else name}:{SEED}") # its old name, so --wild seeds still draw the same pictures
+WILD=None              # separate random stream for a wild layout, so plain seeds never change
+ANGLE=None             # color gradient direction, set by a wild layout
+def wild_random(name): return random.Random(f"{'ubuntu-triangles' if name=='linux-triangles' else name}:{SEED}") # its old name, so wild seeds still draw the same pictures
 def vary(default,lo,hi): return default if WILD is None else WILD.uniform(lo,hi)
 def cols(*default): return COLORS or list(default)
 def mix(a,b,t):
@@ -431,13 +431,13 @@ PATTERNS=[('lowpoly-neon','#0a0614',lambda:lowpoly(['#0a0614','#1d1145','#5b1a7a
 ('digital-rain','#020806',rain),('circuit-traces','#08130f',traces),('spirals','#0d0a1a',spirals),('sunflower','#0d0a1a',sunflower),('cymatics','#070b14',cymatics),
 ('lightning','#05050d',lightning),('silicon-wafer','#05070b',wafer)]
 NAMES=[p[0] for p in PATTERNS]
-# ---- Building from parts: --asset, --model, --ascii, --gif and --terminal --------------------
+# ---- Building from parts ------------------------------------------------------------------
 # A template (templates/) gives a background and a list of places; atomic parts (assets/) fill them.
 TEXT_RAMP=' .,:;-~=+*ox%#&@'
 def load_parts():
     """Pillow and the two folders are only needed here, so plain pictures work without them."""
-    global copy,time,shutil,Image,ImageChops,ImageDraw,ImageFilter,ImageFont,ASSETS,TEMPLATES,BLACK,Run,area,tone,LOOP
-    import copy,time,shutil
+    global copy,Image,ImageChops,ImageDraw,ImageFilter,ImageFont,ASSETS,TEMPLATES,BLACK,Run,area,tone,LOOP
+    import copy
     from PIL import Image,ImageChops,ImageDraw,ImageFilter,ImageFont
     import assets,templates
     from assets.base import BLACK,Run,area,tone
@@ -631,189 +631,353 @@ def text_picture(sc, time, size, cw):
             if g != ' ': d.text((k * cw, r * ch), g, ink(c), font)
     return img
 
-def frame(sc, time, cols, rows):
-    """One terminal screen, as text with color codes."""
-    lines = []
-    for row in grid(sc, time, cols, rows):
-        last, line = None, []
-        for g, c in row:
-            if g != ' ' and c != last: line.append('\033[38;2;%d;%d;%dm' % ink(c)); last = c
-            line.append(g)
-        lines.append(''.join(line) + '\033[0m')
-    return '\033[H' + '\n'.join(lines)
-
-WORK = None                                  # the scene, for the helper processes, which start as copies of this one
-def helper(job): return job, frame(WORK, *job)
-def helpers():
-    """One helper process for each spare core, or None where processes cannot be copied."""
-    import multiprocessing, signal
-    n = len(os.sched_getaffinity(0)) if hasattr(os, 'sched_getaffinity') else os.cpu_count() or 1
-    if n < 2 or 'fork' not in multiprocessing.get_all_start_methods(): return None
-    return multiprocessing.get_context('fork').Pool(min(n - 1, 8), signal.signal, (signal.SIGINT, signal.SIG_IGN))
-
-def play(sc, fps=12):
-    """Play the loop. It is always the same frames, so each is drawn once, by the helpers, and then kept."""
-    global WORK
-    WORK, out, total, ready, size, jobs = sc, sys.stdout, int(LOOP * fps), {}, None, iter(())
-    order = sorted(range(total), key=lambda k: f'{k:08b}'[::-1])      # spread out first, then the ones in between
-    pool = helpers()
-    from multiprocessing import TimeoutError as TimeoutError_
-    out.write('\033[?1049h\033[?25l'); start = time.monotonic()
-    try:
-        while True:
-            now, n = time.monotonic(), shutil.get_terminal_size()
-            if (n.columns, n.lines) != size:
-                size, ready = (n.columns, n.lines), {}; cols, rows = n.columns, max(1, n.lines - 1)
-                if pool: pool.terminate(); pool = helpers(); jobs = pool.imap_unordered(helper, [(k / fps, cols, rows) for k in order])
-            k = int((now - start) * fps) % total
-            if pool:
-                try:
-                    while len(ready) < total: (t, *_), text = jobs.next(0 if ready else None); ready[round(t * fps)] = text
-                except TimeoutError_: pass
-                k = next(j % total for j in range(k, k - total, -1) if j % total in ready)
-            elif k not in ready: ready[k] = frame(sc, k / fps, cols, rows)
-            out.write(ready[k]); out.flush()
-            time.sleep(max(0, 1 / fps - (time.monotonic() - now)))
-    except KeyboardInterrupt: pass
-    finally:
-        out.write('\033[0m\033[?25h\033[?1049l'); out.flush()
-        if pool: pool.terminate(); pool.join()
-
-def swaps_for(a,names,parts):
-    """Turn --asset values into {template: {role: [assets]}}, checking every name."""
+# ---- Drawing: what the menu asks for ------------------------------------------------------
+HERE=os.path.dirname(os.path.realpath(__file__))
+class Problem(Exception):
+    """Something in the choices that cannot be drawn; the menu shows the message."""
+class Exists(Exception):
+    """The pictures would overwrite these files."""
+class Choices:
+    """Everything the menu sets. Flat pictures use the first block; building from parts adds the second."""
+    def __init__(s):
+        s.templates=[]                        # empty means all of them
+        s.size=None; s.seed=None; s.random=False; s.wild=False; s.scale=None; s.colors=None
+        s.out=None; s.force=False
+        s.from_parts=False
+        s.asset=[]                            # NAME, NAME,NAME or ROLE=NAME,... as the filename spells them
+        s.layer=[]                            # back to front, each NAME,NAME or own
+        s.cymatics=None; s.proportional=False; s.ascii=False
+    def names(s): return s.templates or NAMES
+def check_size(v):
+    m=re.fullmatch(r'\s*(\d{1,5})\s*[xX]\s*(\d{1,5})\s*',v)
+    if not m: raise Problem('use WIDTHxHEIGHT, such as 3840x2160')
+    w,h=int(m[1]),int(m[2])
+    if not (64<=w<=16384 and 64<=h<=16384): raise Problem('each side must be 64 to 16384')
+    return w,h
+def check_scale(v):
+    try: f=float(v)
+    except ValueError: f=0
+    if not .25<=f<=20: raise Problem('the scale must be a number from 0.25 to 20')
+    return f
+def check_colors(v):
+    c=[x.strip() for x in v.replace(' ',',').split(',') if x.strip()]
+    c=[x if x.startswith('#') else '#'+x for x in c]
+    if not c or not all(re.fullmatch(r'#[0-9a-fA-F]{6}',x) for x in c): raise Problem('use hex colors, such as #0f2027, #2c5364')
+    return c
+def main_role(roles): return 'main' if 'main' in roles else 'wire'
+def roles_of(n): return list(dict.fromkeys(s.role for s in TEMPLATES[n](300,200).slots)) # every size has the same roles
+def swaps_for(names,parts):
+    """Turn asset values into {template: {role: [assets]}}, checking every name."""
     swaps={n:{} for n in names}
     for n in names:
-        roles=set(s.role for s in TEMPLATES[n](300,200).slots) # every size has the same roles
+        roles=set(roles_of(n))
         for x in parts:
-            role,_,list_=x.rpartition('='); role=role or ('main' if 'main' in roles else 'wire'); list_=[p.strip() for p in list_.split(',')]
-            if role not in roles: a.error(f'{n} has no role "{role}" (it has: {", ".join(sorted(roles))})')
+            role,_,list_=x.rpartition('='); role=role or main_role(roles); list_=[p.strip() for p in list_.split(',')]
+            if role not in roles: raise Problem(f'{n} has no role "{role}" (it has: {", ".join(sorted(roles))})')
             for p in list_:
-                if p not in ASSETS: a.error(f'no asset "{p}" (there are: {", ".join(ASSETS)})')
+                if p not in ASSETS: raise Problem(f'no part "{p}"')
             swaps[n][role]=list_
     return swaps
-def build(a,v,names,out):
+def draw(v,log=print):
+    """Draw the chosen templates into the output folder, flat or from parts. Returns the files written."""
+    v=copy_of(v); out=os.path.expanduser(v.out) if v.out else os.path.join(HERE,'generated')
+    return build(v,v.names(),out,log) if v.from_parts else flat(v,v.names(),out,log)
+def copy_of(v):
+    c=Choices(); c.__dict__.update({k:(list(x) if isinstance(x,list) else x) for k,x in v.__dict__.items()}); return c
+def pick_seed(v,log):
+    if v.random or (v.wild and v.seed is None): v.seed=random.SystemRandom().randrange(10**9); log(f'seed: {v.seed}')
+def refuse_old(paths,force):
+    old=[p for p in paths if os.path.exists(p)]
+    if old and not force: raise Exists(old)
+def build(v,names,out,log=print):
     """Draw the named templates from parts."""
     load_parts()
-    kind='gif' if v.gif else 'png'; w,h=v.size or ((960,450) if v.gif else (2508,1174)); scale=v.scale or 1; swaps=swaps_for(a,names,v.asset)
-    if v.terminal: n=shutil.get_terminal_size(); w,h=n.columns*7,max(1,n.lines-1)*12
+    w,h=v.size or (2508,1174); scale=v.scale or 1; swaps=swaps_for(names,v.asset)
     th=1174/scale; tw=th*w/h # parts keep their size compared with the picture, whatever its size
-    if tw*th>16384*8192: a.error('that is too many shapes to draw; use a larger --scale')
-    if v.random: v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
-    if len(v.layer)>3: a.error('--layer: three layers at most')
+    if tw*th>16384*8192: raise Problem('that is too many shapes to draw; use a larger scale')
+    if v.wild: raise Problem('a wild layout does not work when building from parts yet')
+    if len(v.layer)>3: raise Problem('three layers at most')
     layers=[[p.strip() for p in x.split(',')] for x in reversed(v.layer)] # front first, as slots count them
     for l in layers:
         for p in l:
-            if p not in ASSETS and l!=['own']: a.error(f'--layer: no asset "{p}" (there are: own, {", ".join(ASSETS)})')
-    if layers and any('=' not in x or x.startswith('main=') for x in v.asset): a.error('--layer names the parts itself; with it, use --asset only to swap another role, such as via=star')
+            if p not in ASSETS and l!=['own']: raise Problem(f'no part "{p}" for a layer')
+    if layers and any('=' not in x or x.startswith('main=') for x in v.asset): raise Problem('layers name the parts themselves; with layers, swap only another role, such as via=star')
+    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+('-seed{}' if v.seed is not None or v.random else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+(f'-cymatics{v.cymatics}' if v.cymatics is not None else '')+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.png'
+    if not v.random: refuse_old([os.path.join(out,n+tag.format(v.seed)) for n in names],v.force)
+    pick_seed(v,log); tag=tag.format(v.seed)
     def scene(n):
         own=v.cymatics is not None and n=='cymatics' # that template already is a sound, so the number picks which
         t=TEMPLATES[n](tw,th,v.cymatics if own else v.seed,v.colors)
         if v.proportional:
-            t.proportional(); print(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each',file=sys.stderr)
+            t.proportional(); log(f'{n}: {t.share} equal parts, 1/{t.share} of the picture each')
         if layers: t.layers(len(layers))
         if v.cymatics is not None and not own: t.vibrate(v.cymatics)
         if layers: t.flatten()
         return Scene(t,swaps[n],layers)
-    if v.terminal: return play(scene(names[0]))
-    tag=''.join('-'+x.replace('=','-').replace(',','-').replace(' ','') for x in v.asset)+f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')+(f'-t{v.time:g}' if v.time else '')+(''.join('-layer-'+x.replace(',','-').replace(' ','') for x in v.layer))+(f'-cymatics{v.cymatics}' if v.cymatics is not None else '')+('-proportional' if v.proportional else '')+('-ascii' if v.ascii else '')+'-model.'+kind
-    jobs=[(n,os.path.join(out,n+tag)) for n in names]
-    old=[p for _,p in jobs if os.path.exists(p)]
-    if old and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
-    os.makedirs(out,exist_ok=True)
-    for n,p in jobs:
-        sc=scene(n); draw=(lambda t: text_picture(sc,t,(w,h),6 if v.gif else 8)) if v.ascii else (lambda t: picture(sc,t,(w,h)))
-        if not v.gif: draw(v.time%LOOP).save(p)
-        else:
-            f=[draw(k*LOOP/80) for k in range(80)]; pal=f[0].quantize(128); f=[x.quantize(palette=pal,dither=0) for x in f]
-            f[0].save(p,save_all=True,append_images=f[1:],duration=100,loop=0)
-        print(p)
-def size_arg(v):
-    m=re.fullmatch(r'(\d{1,5})[xX](\d{1,5})',v)
-    if not m: raise argparse.ArgumentTypeError('use WIDTHxHEIGHT, such as 3840x2160')
-    w,h=int(m[1]),int(m[2])
-    if not (64<=w<=16384 and 64<=h<=16384): raise argparse.ArgumentTypeError('each side must be 64 to 16384')
-    return w,h
-def scale_arg(v):
-    try: f=float(v)
-    except ValueError: f=0
-    if not .25<=f<=20: raise argparse.ArgumentTypeError('must be a number from 0.25 to 20')
-    return f
-def colors_arg(v):
-    c=[x.strip() for x in v.split(',')]
-    if not all(re.fullmatch(r'#[0-9a-fA-F]{6}',x) for x in c): raise argparse.ArgumentTypeError("use hex colors, such as '#0f2027,#2c5364' (keep the quotes)")
-    return c
-class Help(argparse.HelpFormatter):
-    """Keeps names such as hex-grid on one line."""
-    def _split_lines(self,text,width):
-        import textwrap
-        return textwrap.wrap(' '.join(text.split()),width,break_on_hyphens=False)
-def main():
-    global W,H,SEED,COLORS,WILD,ANGLE
-    a=argparse.ArgumentParser(description='Procedurally generate geometric wallpapers.',epilog='With no options, redraws the standard set and contact sheet in the backgrounds folder next to this script.',allow_abbrev=False,formatter_class=Help)
-    a.add_argument('-t','--template',action='append',metavar='NAME',help='template to draw; repeat or comma-separate for several (default: all). Templates: '+', '.join(NAMES))
-    a.add_argument('-s','--size',type=size_arg,metavar='WxH',help='image size (default: 2508x1174)')
-    g=a.add_mutually_exclusive_group()
-    g.add_argument('--seed',type=int,metavar='N',help='whole number, such as 42, that picks which variation of a template to draw. Nearby numbers are unrelated: 43 is not a small change from 42. Seeds change the random details; add --wild to change the layout too. Without --seed, --random or --wild, each template draws its standard version. To get a picture again, reuse the seed in its filename with the same template, size, scale, colors and --wild. Cannot be combined with --random')
-    g.add_argument('-r','--random',action='store_true',help='pick a new random seed each run; it is printed and put in the filename')
-    a.add_argument('-w','--wild',action='store_true',help='also randomize shape size, layout and color direction; picks a random seed unless --seed is given')
-    a.add_argument('--scale',type=scale_arg,metavar='N',help='shape size multiplier (default: 1)')
-    a.add_argument('--colors',type=colors_arg,metavar='LIST',help="one or more hex colors, such as '#0f2027,#2c5364,#39ff88'; the dark background usually stays")
-    a.add_argument('-o','--out',metavar='DIR',help='output folder (default: the generated folder next to this script, when any option is used)')
-    a.add_argument('-f','--force',action='store_true',help='overwrite existing files')
-    a.add_argument('-l','--list',action='store_true',help='list the templates and exit')
-    b=a.add_argument_group('building from parts')
-    b.add_argument('-a','--asset',action='append',default=[],metavar='PART',help='build the template from this part: NAME, a mix NAME,NAME, or ROLE=NAME to swap one kind of place')
-    b.add_argument('--model',action='store_true',help='build the template from its own parts, as solid objects')
-    b.add_argument('--layer',action='append',default=[],metavar='PART',help="build the template from this part, drawn flat. Give it up to three times for layers of depth, from the back to the front; back layers are smaller, dimmer and out of focus. PART is a NAME, a mix NAME,NAME, or own for the template's own parts")
-    b.add_argument('--cymatics',type=int,nargs='?',const=5,metavar='SOUND',help='build from parts and make the template vibrate: parts on the still lines of a standing wave light up and rise. SOUND is a whole number that picks the wave (default: 5), separate from --seed')
-    b.add_argument('--proportional',action='store_true',help='build from parts, dividing the picture into x equal shares: every part gets exactly 1/x, and together they add up to 1')
-    b.add_argument('--ascii',action='store_true',help='build from parts and draw with characters')
-    m=b.add_mutually_exclusive_group()
-    m.add_argument('--gif',action='store_true',help='build from parts and save the 8-second loop (default size: 960x450)')
-    m.add_argument('--terminal',action='store_true',help='build from parts and play one template here; Ctrl+C stops')
-    b.add_argument('--time',type=float,default=0.0,metavar='SEC',help='build from parts at this moment of the loop, 0 to 8')
-    b.add_argument('--parts',action='store_true',help='list the parts, and the roles in each template, and exit')
-    v=a.parse_args()
-    if v.list: print('\n'.join(NAMES)); return
-    names=[n.strip() for x in v.template for n in x.split(',')] if v.template else NAMES
+    os.makedirs(out,exist_ok=True); done=[]
     for n in names:
-        if n not in NAMES: a.error(f'unknown template "{n}" (choose from: {", ".join(NAMES)})')
-    if v.parts:
-        load_parts(); print('parts'); [print(f'  {n:14}{c.kind}') for n,c in ASSETS.items()]
-        print('roles'); [print(f'  {n:17}'+', '.join(dict.fromkeys(s.role for s in TEMPLATES[n](1200,800).slots))) for n in NAMES]
-        return
-    stock=len(sys.argv)==1
-    here=os.path.dirname(os.path.realpath(__file__))
-    out=os.path.join(here,'backgrounds') if stock else os.path.expanduser(v.out) if v.out else os.path.join(here,'generated')
-    if v.asset or v.model or v.cymatics is not None or v.proportional or v.layer or v.ascii or v.gif or v.terminal or v.time:
-        if v.wild: a.error('--wild does not work when building from parts yet')
-        if v.terminal and len(names)!=1: a.error('--terminal plays one template; choose it with -t')
-        return build(a,v,names,out)
+        p=os.path.join(out,n+tag); sc=scene(n)
+        (text_picture(sc,0,(w,h),8) if v.ascii else picture(sc,0,(w,h))).save(p)
+        log(p); done.append(p)
+    return done
+def flat(v,names,out,log=print,stock=False):
+    """Draw the named templates the original way, as SVG. With stock, redraw the standard set and contact sheet."""
+    global W,H,SEED,COLORS,WILD,ANGLE
     w,h=v.size or (2508,1174); scale=v.scale or 1
-    if v.random or (v.wild and v.seed is None): v.seed=random.SystemRandom().randrange(10**9); print(f'seed: {v.seed}')
-    SEED,COLORS=v.seed,v.colors
-    if scale!=1: W,H=w/scale,h/scale
-    else: W,H=w,h
-    if W*H>16384*8192: a.error('that is too many shapes to draw; use a smaller --size or a larger --scale')
-    tag=f'-{w}x{h}'+(f'-seed{v.seed}' if v.seed is not None else '')+('-wild' if v.wild else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')
-    jobs=[]
-    for k,(name,bg,f) in enumerate(PATTERNS,1):
-        if name in names: jobs.append((k,name,bg,f,os.path.join(out,f'{k:02d}-{name}.png' if stock else f'{name}{tag}.png')))
-    old=[p for *_,p in jobs if os.path.exists(p)]
-    if old and not stock and not v.force: a.error(f'{old[0]} already exists (use --force to overwrite)')
+    W,H=(w/scale,h/scale) if scale!=1 else (w,h)
+    if W*H>16384*8192: raise Problem('that is too many shapes to draw; use a smaller size or a larger scale')
+    tag=f'-{w}x{h}'+('-seed{}' if v.seed is not None or v.random or v.wild else '')+('-wild' if v.wild else '')+(f'-x{scale:g}' if scale!=1 else '')+('-'+'-'.join(c[1:] for c in v.colors[:4]) if v.colors else '')
+    def jobs(seed): return [(k,name,bg,f,os.path.join(out,f'{k:02d}-{name}.png' if stock else f'{name}{tag.format(seed)}.png')) for k,(name,bg,f) in enumerate(PATTERNS,1) if name in names]
+    if not stock and not v.random and not (v.wild and v.seed is None): refuse_old([p for *_,p in jobs(v.seed)],v.force)
+    pick_seed(v,log); SEED,COLORS,WILD,ANGLE=v.seed,v.colors,None,None
     import gi
     gi.require_version("GdkPixbuf","2.0")
     from gi.repository import GdkPixbuf
     os.makedirs(out,exist_ok=True); tiles=[]
-    for k,name,bg,f,p in jobs:
+    for k,name,bg,f,p in jobs(v.seed):
         if v.wild: WILD=wild_random(name); ANGLE=WILD.uniform(0,2*math.pi)
         svg=f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {W} {H}"><rect width="{W}" height="{H}" fill="{bg}"/>{"".join(f())}</svg>'
         l=GdkPixbuf.PixbufLoader.new_with_type('svg'); l.write(svg.encode()); l.close()
-        l.get_pixbuf().savev(p,'png',[],[]); tiles.append((f'{k} {name}',p)); print(p)
+        l.get_pixbuf().savev(p,'png',[],[]); tiles.append((f'{k} {name}',p)); log(p)
     if stock:
         from PIL import Image, ImageDraw, ImageFont
         sheet=Image.new('RGB',(1640,(len(tiles)+1)//2*424),'#0a0614'); d=ImageDraw.Draw(sheet); font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf',20)
         for k,(t,p) in enumerate(tiles):
             im=Image.open(p).convert('RGB').resize((812,380),Image.LANCZOS); x,y=4+(k%2)*820,4+(k//2)*424; sheet.paste(im,(x,y)); d.text((x+6,y+386),t,fill='#39ff88',font=font)
-        sheet.save(os.path.join(out,'contact-sheet.png'))
+        p=os.path.join(out,'contact-sheet.png'); sheet.save(p); log(p)
+    return [p for *_,p in jobs(v.seed)]
+def redraw_stock(log=print):
+    """Redraw the published pictures in backgrounds/, overwriting them."""
+    return flat(Choices(),NAMES,os.path.join(HERE,'backgrounds'),log,stock=True)
+
+# ---- The menu -----------------------------------------------------------------------------
+# Arrow keys move, Enter changes a row, left and right flip a switch, q leaves. Only curses, from the standard library.
+import curses
+class Menu:
+    def __init__(s,scr):
+        s.scr,s.v,s.at,s.note,s.made=scr,Choices(),0,'',[]
+        s.swaps={}                              # role: [parts], for roles other than the main one
+        s.parts=[]                              # the main role's parts; empty means the template's own
+        curses.curs_set(0); scr.keypad(True)
+        if curses.has_colors():
+            curses.use_default_colors()
+            for k,c in enumerate((curses.COLOR_GREEN,curses.COLOR_CYAN,curses.COLOR_YELLOW,curses.COLOR_RED),1): curses.init_pair(k,c,-1)
+    def color(s,k,extra=0): return (curses.color_pair(k) if curses.has_colors() else 0)|extra
+    # -- what each row shows, and what Enter does
+    def rows(s):
+        v=s.v; r=[]
+        r.append(('Templates',', '.join(v.templates) if v.templates else f'all {len(NAMES)}',s.set_templates,'Which templates to draw'))
+        r.append(('Drawing','from parts' if v.from_parts else 'flat',s.flip_parts,'Flat is the original look. From parts builds the template out of small models, with layers and more'))
+        r.append(('Size','x'.join(map(str,v.size)) if v.size else '2508x1174',s.set_size,'Picture size in pixels, such as 3840x2160'))
+        r.append(('Seed','random' if v.random else str(v.seed) if v.seed is not None else 'standard',s.set_seed,'Picks the variation. The same seed and choices give the same picture again'))
+        if not v.from_parts: r.append(('Wild layout','on' if v.wild else 'off',s.flip_wild,'Also randomize shape size, layout and color direction'))
+        r.append(('Shape scale',f'{v.scale:g}' if v.scale else '1',s.set_scale,'Bigger than 1 makes the shapes bigger and fewer'))
+        r.append(('Colors',', '.join(v.colors) if v.colors else "the template's own",s.set_colors,'Your own palette, as hex colors; the dark background usually stays'))
+        if v.from_parts:
+            r.append(('Parts','set by the layers' if v.layer else ', '.join(s.parts) if s.parts else "the template's own",s.set_parts,'The parts that fill the template; pick several to mix them'))
+            r.append(('Swap a role',', '.join(f'{k}={"+".join(p)}' for k,p in s.swaps.items()) or 'none',s.set_swaps,'Put another part in one kind of place, such as star in place of vias'))
+            r.append(('Layers',' / '.join(x.replace(',','+') for x in v.layer) if v.layer else 'none',s.set_layers,'Up to three layers of depth, back to front; back layers are smaller and hazier'))
+            r.append(('Cymatics',f'sound {v.cymatics}' if v.cymatics is not None else 'off',s.set_cymatics,'Vibrate the template: parts on the still lines of a standing wave light up'))
+            r.append(('Proportional','on' if v.proportional else 'off',s.flip_proportional,'Divide the picture into equal shares, one part in each'))
+            r.append(('Text characters','on' if v.ascii else 'off',s.flip_ascii,'Draw the picture with text characters'))
+        r.append(('Output folder',v.out or 'generated/',s.set_out,'Where the pictures go'))
+        r.append(None)
+        r.append(('Draw','',s.go,'Draw the pictures'))
+        r.append(('Redraw the standard set','',s.stock,'Redraw every picture in backgrounds/ and the contact sheet'))
+        if v.from_parts: r.append(('Parts and roles','',s.show_parts,'Every part, and the kinds of place in each template'))
+        r.append(('Quit','',None,''))
+        return r
+    def loop(s):
+        while True:
+            rows=s.rows(); live=[k for k,x in enumerate(rows) if x]; s.at=min(s.at,len(live)-1)
+            s.paint(rows,live[s.at]); key=s.scr.getch(); s.note=''
+            if key in (curses.KEY_UP,ord('k')): s.at=(s.at-1)%len(live)
+            elif key in (curses.KEY_DOWN,ord('j'),9): s.at=(s.at+1)%len(live)
+            elif key==ord('q'): return
+            elif key in (10,13,32,curses.KEY_ENTER,curses.KEY_LEFT,curses.KEY_RIGHT):
+                label,_,act,_=rows[live[s.at]]
+                if act is None: return
+                try: act()
+                except Problem as e: s.note='! '+str(e)
+    def paint(s,rows,here):
+        scr=s.scr; scr.erase(); H,W=scr.getmaxyx()
+        s.put(0,2,'Geometric Wallpapers',s.color(1,curses.A_BOLD))
+        y=2
+        for k,x in enumerate(rows):
+            if y>=H-3: break
+            if x:
+                label,value,_,_=x; on=k==here
+                s.put(y,2,('> ' if on else '  ')+label.ljust(24 if not value and not on else 18),curses.A_REVERSE if on else curses.A_BOLD if not value else 0)
+                if value: s.put(y,22,value,s.color(2))
+            y+=1
+        tip=rows[here][3]
+        s.put(H-2,2,s.note or tip,s.color(4 if s.note.startswith('!') else 3))
+        s.put(H-1,2,'up/down move   Enter change   q quit',curses.A_DIM)
+        scr.refresh()
+    def put(s,y,x,text,attr=0):
+        H,W=s.scr.getmaxyx()
+        if 0<=y<H and x<W-1:
+            try: s.scr.addnstr(y,x,text,W-1-x,attr)
+            except curses.error: pass
+    # -- small dialogs
+    def pick(s,title,items,chosen=(),many=True,tip=''):
+        """A list to pick from. With many, Space ticks and Enter accepts; otherwise Enter picks one. Esc cancels (None)."""
+        ticked=[x for x in items if x in chosen]; at,top=0,0
+        while True:
+            scr=s.scr; scr.erase(); H,W=scr.getmaxyx(); n=max(1,H-6)
+            top=min(max(top,at-n+1),at); s.put(0,2,title,s.color(1,curses.A_BOLD)); s.put(1,2,tip,s.color(3))
+            for k,x in enumerate(items[top:top+n]):
+                i=top+k; mark=('[x] ' if x in ticked else '[ ] ') if many else ''
+                s.put(3+k,2,('> ' if i==at else '  ')+mark+x,curses.A_REVERSE if i==at else 0)
+            s.put(H-1,2,('Space tick   a none   Enter accept   Esc cancel' if many else 'Enter choose   Esc cancel'),curses.A_DIM); scr.refresh()
+            key=scr.getch()
+            if key in (curses.KEY_UP,ord('k')): at=(at-1)%len(items)
+            elif key in (curses.KEY_DOWN,ord('j')): at=(at+1)%len(items)
+            elif key==curses.KEY_PPAGE: at=max(0,at-n)
+            elif key==curses.KEY_NPAGE: at=min(len(items)-1,at+n)
+            elif key in (27,ord('q')): return None
+            elif many and key==32: x=items[at]; ticked.remove(x) if x in ticked else ticked.append(x)
+            elif many and key==ord('a'): ticked=[]
+            elif key in (10,13,curses.KEY_ENTER): return ticked if many else items[at]
+    def ask(s,question,now=''):
+        """A line of text. Esc cancels (None)."""
+        text=now; curses.curs_set(1)
+        try:
+            while True:
+                H,W=s.scr.getmaxyx(); s.scr.move(H-2,0); s.scr.clrtoeol(); s.scr.move(H-1,0); s.scr.clrtoeol()
+                s.put(H-2,2,question,s.color(3)); s.put(H-1,2,'> '+text); s.scr.move(H-1,min(W-2,4+len(text))); s.scr.refresh()
+                key=s.scr.get_wch()
+                if key in ('\n','\r',curses.KEY_ENTER): return text.strip()
+                if key=='\x1b': return None
+                if key in (curses.KEY_BACKSPACE,'\x7f','\b'): text=text[:-1]
+                elif isinstance(key,str) and key.isprintable(): text+=key
+        finally: curses.curs_set(0)
+    def yes(s,question):
+        H,W=s.scr.getmaxyx(); s.scr.move(H-2,0); s.scr.clrtoeol(); s.put(H-2,2,question+' (y/n)',s.color(4,curses.A_BOLD)); s.scr.refresh()
+        while True:
+            k=s.scr.getch()
+            if k in (ord('y'),ord('Y')): return True
+            if k in (ord('n'),ord('N'),27): return False
+    def page(s,title,lines,wait=True):
+        """Show lines, scrolling; any other key goes back."""
+        top=0
+        while True:
+            scr=s.scr; scr.erase(); H,W=scr.getmaxyx(); n=max(1,H-4); top=max(0,min(top,len(lines)-n))
+            s.put(0,2,title,s.color(1,curses.A_BOLD))
+            for k,x in enumerate(lines[top:top+n]): s.put(2+k,2,x,s.color(4) if x.startswith('!') else 0)
+            if not wait: scr.refresh(); return
+            s.put(H-1,2,'up/down scroll   any other key: back to the menu',curses.A_DIM); scr.refresh()
+            key=scr.getch()
+            if key in (curses.KEY_UP,ord('k')): top-=1
+            elif key in (curses.KEY_DOWN,ord('j')): top+=1
+            elif key==curses.KEY_PPAGE: top-=n
+            elif key==curses.KEY_NPAGE: top+=n
+            else: return
+    def parts_ready(s):
+        try: load_parts(); return True
+        except ImportError as e: raise Problem(f'building from parts needs Pillow ({e})')
+    # -- rows
+    def set_templates(s):
+        x=s.pick('Templates',NAMES,s.v.templates,tip='Tick the ones to draw. None ticked draws all of them.')
+        if x is not None: s.v.templates=x; s.swaps={k:p for k,p in s.swaps.items() if k in s.roles()}
+    def flip_parts(s):
+        if not s.v.from_parts: s.parts_ready()
+        s.v.from_parts=not s.v.from_parts
+    def set_size(s):
+        x=s.ask('Size in pixels, WIDTHxHEIGHT (empty for 2508x1174):','x'.join(map(str,s.v.size)) if s.v.size else '')
+        if x is not None: s.v.size=check_size(x) if x else None
+    def set_seed(s):
+        x=s.pick('Seed',['standard: each template\'s usual picture','random: a new one each time','a number of your own'],many=False,tip='Nearby numbers are unrelated: 43 is not a small change from 42.')
+        if x is None: return
+        if x.startswith('standard'): s.v.seed,s.v.random=None,False
+        elif x.startswith('random'): s.v.seed,s.v.random=None,True
+        else:
+            n=s.ask('Seed, a whole number:',str(s.v.seed) if s.v.seed is not None else '')
+            if n:
+                if not n.isdigit(): raise Problem('the seed must be a whole number, such as 42')
+                s.v.seed,s.v.random=int(n),False
+    def flip_wild(s): s.v.wild=not s.v.wild
+    def set_scale(s):
+        x=s.ask('Shape scale, 0.25 to 20 (empty for 1):',f'{s.v.scale:g}' if s.v.scale else '')
+        if x is not None: f=check_scale(x) if x else 1; s.v.scale=None if f==1 else f
+    def set_colors(s):
+        x=s.ask("Hex colors, such as #0f2027 #2c5364 #39ff88 (empty for the template's own):",' '.join(s.v.colors or []))
+        if x is not None: s.v.colors=check_colors(x) if x else None
+    def set_parts(s):
+        if s.v.layer: raise Problem('the layers name the parts; clear the layers to choose parts here')
+        x=s.pick('Parts',list(ASSETS),s.parts,tip="Tick one, or several to mix them. None ticked uses the template's own parts.")
+        if x is not None: s.parts=x; s.sync()
+    def roles(s):
+        """The roles every chosen template has, apart from the main one, which the Parts row sets."""
+        names=s.v.names(); common=[r for r in roles_of(names[0]) if all(r in roles_of(n) for n in names)]
+        return [r for r in common if not any(r==main_role(roles_of(n)) for n in names)]
+    def set_swaps(s):
+        roles=s.roles()
+        if not roles: raise Problem('the chosen templates share no other kind of place to swap')
+        while True:
+            items=[f'{r}: {"+".join(s.swaps[r]) if r in s.swaps else "its own"}' for r in roles]+['Done']
+            x=s.pick('Swap a role',items,many=False,tip='Pick a kind of place, then the parts to put there.')
+            if x is None or x=='Done': break
+            r=x.split(':')[0]; p=s.pick(f'Parts for {r}',list(ASSETS),s.swaps.get(r,[]),tip='None ticked keeps its own.')
+            if p is not None:
+                if p: s.swaps[r]=p
+                else: s.swaps.pop(r,None)
+        s.sync()
+    def set_layers(s):
+        while True:
+            L=s.v.layer; names={1:['only'],2:['back','front'],3:['back','middle','front']}.get(len(L),[])
+            items=[f'{names[k]}: {x.replace(",","+")}' for k,x in enumerate(L)]+(['Add a layer'] if len(L)<3 else [])+(['Remove the front layer'] if L else [])+['Done']
+            x=s.pick('Layers',items,many=False,tip='Back to front. The back layers are smaller, dimmer and out of focus.')
+            if x is None or x=='Done': break
+            if x.startswith('Remove'): L.pop(); continue
+            k=len(L) if x.startswith('Add') else items.index(x)
+            p=s.pick('Parts for this layer',['own']+list(ASSETS),L[k].split(',') if k<len(L) else [],tip="Tick one or several. own uses the template's own parts.")
+            if p:
+                if 'own' in p: p=['own']
+                L[k:k+1]=[','.join(p)]
+        s.sync()
+    def set_cymatics(s):
+        x=s.ask('Cymatics: a whole number picks the wave, such as 5 (empty for off):',str(s.v.cymatics) if s.v.cymatics is not None else '5')
+        if x is None: return
+        if x and not x.isdigit(): raise Problem('the sound must be a whole number, such as 5')
+        s.v.cymatics=int(x) if x else None
+    def flip_proportional(s): s.v.proportional=not s.v.proportional
+    def flip_ascii(s): s.v.ascii=not s.v.ascii
+    def set_out(s):
+        x=s.ask('Output folder (empty for generated/ next to this script):',s.v.out or '')
+        if x is not None: s.v.out=x or None
+    def sync(s):
+        """Spell the parts and swaps the way the files name them."""
+        s.v.asset=([','.join(s.parts)] if s.parts and not s.v.layer else [])+[f'{r}={",".join(p)}' for r,p in s.swaps.items()]
+    def show_parts(s):
+        s.parts_ready()
+        lines=['Parts']+[f'  {n:16}{c.kind}' for n,c in ASSETS.items()]+['','Kinds of place in each template']+[f'  {n:18}'+', '.join(roles_of(n)) for n in NAMES]
+        s.page('Parts and roles',lines)
+    # -- drawing
+    def run(s,title,job):
+        lines=['Drawing...']
+        def log(x): lines.append(x); s.page(title,lines,wait=False)
+        log('')
+        try: made=job(log); s.made+=made; lines[0]=f'Done: {len(made)} picture{"s"*(len(made)!=1)}.'
+        except Exists: raise
+        except Problem as e: lines[0]='! '+str(e)
+        except Exception as e: lines[0]=f'! It failed: {type(e).__name__}: {e}'
+        s.page(title,lines)
+    def go(s):
+        if s.v.from_parts: s.parts_ready(); s.sync()
+        v=copy_of(s.v)
+        while True:
+            try: return s.run('Drawing',lambda log: draw(v,log))
+            except Exists as e:
+                old=e.args[0]
+                if not s.yes(f'{os.path.basename(old[0])}{f" and {len(old)-1} more" if len(old)>1 else ""} already exist{"s"*(len(old)==1)}. Overwrite?'): return
+                v.force=True
+    def stock(s):
+        if s.yes('This overwrites every picture in backgrounds/. Go ahead?'): s.run('Redrawing the standard set',redraw_stock)
+def main():
+    if not (sys.stdin.isatty() and sys.stdout.isatty()): sys.exit('generate.py: the menu needs a terminal')
+    made=[]
+    def start(scr): m=Menu(scr); m.loop(); made.extend(m.made)
+    curses.wrapper(start)
+    if made: print('\n'.join(['Pictures drawn:']+made))
 if __name__=='__main__': main()
