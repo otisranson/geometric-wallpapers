@@ -759,6 +759,7 @@ class Menu:
         s.swaps={}                              # role: [parts], for roles other than the main one
         s.parts=[]                              # the main role's parts; empty means the template's own
         curses.curs_set(0); scr.keypad(True)
+        if hasattr(curses,'set_escdelay'): curses.set_escdelay(25)   # Esc answers at once, not after curses' default second
         if curses.has_colors():
             curses.use_default_colors()
             for k,c in enumerate((curses.COLOR_GREEN,curses.COLOR_CYAN,curses.COLOR_YELLOW,curses.COLOR_RED),1): curses.init_pair(k,c,-1)
@@ -859,20 +860,20 @@ class Menu:
             if k in (ord('y'),ord('Y')): return True
             if k in (ord('n'),ord('N'),27): return False
     def page(s,title,lines,wait=True):
-        """Show lines, scrolling; any other key goes back."""
+        """Show lines, scrolling; Esc goes back."""
         top=0
         while True:
             scr=s.scr; scr.erase(); H,W=scr.getmaxyx(); n=max(1,H-4); top=max(0,min(top,len(lines)-n))
             s.put(0,2,title,s.color(1,curses.A_BOLD))
             for k,x in enumerate(lines[top:top+n]): s.put(2+k,2,x,s.color(4) if x.startswith('!') else 0)
             if not wait: scr.refresh(); return
-            s.put(H-1,2,'up/down scroll   any other key: back to the menu',curses.A_DIM); scr.refresh()
+            s.put(H-1,2,'up/down scroll   Esc back to the menu',curses.A_DIM); scr.refresh()
             key=scr.getch()
             if key in (curses.KEY_UP,ord('k')): top-=1
             elif key in (curses.KEY_DOWN,ord('j')): top+=1
             elif key==curses.KEY_PPAGE: top-=n
             elif key==curses.KEY_NPAGE: top+=n
-            else: return
+            elif key==27: return
     def parts_ready(s):
         try: load_parts(); return True
         except ImportError as e: raise Problem(f'building from parts needs Pillow ({e})')
